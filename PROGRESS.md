@@ -18,6 +18,9 @@
 - [x] 用 Java 21 和 Maven 打包 Spring Boot 服务
 - [x] 搭建 FastAPI 和 LangGraph 客服流程，通过 4 项本地测试
 - [x] 安装 Vue 3、TypeScript 和 Vite 依赖
+- [x] 验证开发环境可打包 Java、运行 Python 单元测试并编译 Vue 示例模板
+- [x] 验证 Docker 和 Compose 客户端版本命令
+- [ ] 首次启动 Docker Desktop 后验证容器引擎可用
 - [ ] [验证 Java 调用 Python，检查命中条款、未命中、空输入和服务异常](https://github.com/m1ngKing/FlowMind/issues/2)
 - [ ] 完成 Vue 问答页，展示答复、条款来源和执行步骤
 
