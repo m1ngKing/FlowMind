@@ -1,18 +1,17 @@
 package dev.flowmind;
 
 import java.util.*;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import static dev.flowmind.Domain.*;
+import static dev.flowmind.Actor.current;
 
 @RestController
 @RequestMapping("/api")
-class WorkspaceApi implements ApplicationRunner {
+class WorkspaceApi {
     private final Workspace store;
     private final JdbcTemplate db;
 
@@ -20,30 +19,33 @@ class WorkspaceApi implements ApplicationRunner {
         this.db = db;
         this.store = store;
     }
-    public void run(ApplicationArguments args) { store.initialize(); }
+
 
     @GetMapping("/workspace")
     Map<String,Object> workspace() {
         return Map.of("apps", store.apps(), "templates", Catalog.TEMPLATES, "docs", store.docs(),
             "runs", store.runs(),
-            "name", db.queryForObject("select display_name from profile", String.class),
-            "readUntil", db.queryForObject("select read_until from profile", Long.class));
+            "name",current().name(),
+            "readUntil",db.queryForObject("select read_until from accounts where id=?",Long.class,current().id()));
     }
 
     record Profile(String name) {}
     @PutMapping("/profile")
     void rename(@RequestBody Profile profile) {
-        db.update("update profile set display_name=?", required(profile.name(), 16, "显示名称"));
+        db.update("update accounts set display_name=? where id=?", required(profile.name(), 16, "显示名称"),current().id());
     }
 
     @PutMapping("/notifications/read")
     void read() {
-        db.update("update profile set read_until=?", System.currentTimeMillis());
+        db.update("update accounts set read_until=? where id=?",System.currentTimeMillis(),current().id());
     }
 
     @PutMapping("/apps/{id}/favorite")
     void favorite(@PathVariable String id, @RequestBody boolean value) {
-        if (db.update("update apps set favorite=? where id=?", value, id) == 0) throw bad("应用不存在");
+        var app=store.get(id);
+        if(value==app.favorite())return;
+        db.update(value?"insert into favorites values(?,?,?)":"delete from favorites where org_id=? and user_id=? and app_id=?",
+            current().org(),current().id(),id);
     }
 
     private App checked(App a) {
@@ -62,15 +64,15 @@ class WorkspaceApi implements ApplicationRunner {
     @PostMapping("/apps")
     App create(@RequestBody App app) {
         var id = uuid();
-        store.insert(id, checked(app), System.currentTimeMillis());
+        store.insert(current().org(),id, checked(app), System.currentTimeMillis());
         return store.get(id);
     }
 
     @PutMapping("/apps/{id}")
     void edit(@PathVariable String id, @RequestBody App input) {
         var a = checked(input);
-        if (db.update("update apps set title=?,summary=?,graph=?,updated=? where id=?",
-                a.name(), a.summary(), store.encode(a.nodes()), System.currentTimeMillis(), id)==0)
+        if (db.update("update apps set title=?,summary=?,graph=?,updated=? where org_id=? and id=?",
+                a.name(), a.summary(), store.encode(a.nodes()), System.currentTimeMillis(),current().org(), id)==0)
             throw bad("应用不存在");
     }
 
@@ -81,7 +83,7 @@ class WorkspaceApi implements ApplicationRunner {
     }
 
     @PostMapping("/docs")
-    void createDoc(@RequestBody Doc d) { store.insertDoc(uuid(), checkedDoc(d)); }
+    void createDoc(@RequestBody Doc d) { store.insertDoc(current().org(),uuid(), checkedDoc(d)); }
 
     private Doc checkedDoc(Doc d) {
         return new Doc(null, required(d.title(),64,"标题"), required(d.keywords(),256,"关键词"),
@@ -91,13 +93,13 @@ class WorkspaceApi implements ApplicationRunner {
     @PutMapping("/docs/{id}")
     void editDoc(@PathVariable String id, @RequestBody Doc doc) {
         var d = checkedDoc(doc);
-        if (db.update("update docs set title=?,keywords=?,body=? where id=?",
-                d.title(), d.keywords(), d.body(), id)==0) throw bad("资料不存在");
+        if (db.update("update docs set title=?,keywords=?,body=? where org_id=? and id=?",
+                d.title(), d.keywords(), d.body(),current().org(), id)==0) throw bad("资料不存在");
     }
 
     @DeleteMapping("/docs/{id}")
     void deleteDoc(@PathVariable String id) {
-        db.update("delete from docs where id=?", id);
+        db.update("delete from docs where org_id=? and id=?", current().org(),id);
     }
 }
 

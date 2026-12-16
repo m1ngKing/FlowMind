@@ -34,6 +34,7 @@ class RunsApi {
 
     // Only interrupt during execution. Reserve the ID through the database commit.
     private static final class Task {
+        private final String userId = Actor.current().id();
         private Thread owner;
         private boolean cancelled;
 
@@ -93,7 +94,7 @@ class RunsApi {
         var task = new Task();
         if (active.putIfAbsent(id, task)!=null) throw bad("正在处理此请求");
         try {
-            if (db.queryForObject("select count(*) from runs where id=?", Integer.class,id.toString())>0)
+            if (db.queryForObject("select count(*) from runs where org_id=? and user_id=? and id=?", Integer.class,Actor.current().org(),Actor.current().id(),id.toString())>0)
                 throw bad("该请求已执行，请刷新查看运行记录");
             Consumer<String> output = null;
             if (stream != null) {
@@ -119,7 +120,7 @@ class RunsApi {
     @DeleteMapping("/{id}")
     void stop(@PathVariable UUID id) {
         var task = active.get(id);
-        if (task != null) {
+        if (task != null && task.userId.equals(Actor.current().id())) {
             task.stop();
             engine.cancel(id);
         }

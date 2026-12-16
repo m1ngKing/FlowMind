@@ -29,6 +29,7 @@ import {
   Shapes,
   SlidersHorizontal,
   Star,
+  Users,
   Workflow,
   X,
   Zap,
@@ -49,6 +50,8 @@ import {
 
 import RunInfo from './RunInfo.vue'
 import Studio from './Studio.vue'
+import Team from './Team.vue'
+import { roles, user, editable, manager, resetSession } from './session'
 import './workspace.css'
 const groups = [
   {
@@ -65,7 +68,7 @@ const groups = [
       { name: '智能体', icon: Bot },
       { name: '工作流', icon: Workflow },
       { name: '知识库', icon: Database },
-      { name: '模板中心', icon: LayoutTemplate },
+      ...(editable.value ? [{ name: '模板中心', icon: LayoutTemplate }] : []),
     ],
   },
   {
@@ -73,12 +76,28 @@ const groups = [
     links: [
       { name: '运行记录', icon: History },
       { name: '我的收藏', icon: Star },
+      ...(manager.value ? [{ name: '成员管理', icon: Users }] : []),
     ],
   },
 ]
 
 const profile = ref<Workspace>({ name: '', readUntil: 0, apps: [], templates: [], docs: [], runs: [] })
-const drafts = readLegacy()
+const drafts = user.value?.id === 'legacy-owner' ? readLegacy() : []
+const oldPass = ref(''),
+  newPass = ref('')
+async function accountAction(change: boolean) {
+  if (busy.value) return
+  busy.value = true
+  try {
+    if (change) await api('/auth/password', 'PUT', { previous: oldPass.value, next: newPass.value })
+    else await api('/auth/logout', 'POST')
+    resetSession()
+  } catch (e) {
+    inputError.value = (e as Error).message
+  } finally {
+    busy.value = false
+  }
+}
 const leftovers = computed(() =>
   drafts.filter((d) => !profile.value.apps.some((a) => a.name === d.name)),
 )
@@ -190,6 +209,8 @@ function show(title: string) {
 }
 function close() {
   if (busy.value) return
+  newPass.value = ''
+  oldPass.value = ''
   modal.value?.close()
   overlay.value = ''
 }
@@ -400,7 +421,7 @@ async function upload(event: Event) {
           </button>
         </div>
         <button class="workspace" title="空间设置" @click="show('空间设置')">
-          <span class="space-logo"><Layers :size="17" /></span><span>个人工作空间</span
+          <span class="space-logo"><Layers :size="17" /></span><span>{{ user?.organization }}</span
           ><ChevronsUpDown :size="15" />
         </button>
         <nav aria-label="主导航">
@@ -447,7 +468,7 @@ async function upload(event: Event) {
         </button>
         <span class="divider"></span>
         <strong>{{ page }}</strong>
-        <span class="demo">本地空间</span>
+        <span class="demo" v-if="user">{{ roles[user.role] }}</span>
         <div class="tools">
           <button class="search" title="搜索应用" aria-label="搜索应用" @click="show('搜索')">
             <Search :size="16" /><span>搜索应用...</span><kbd>Ctrl K</kbd>
@@ -478,8 +499,9 @@ async function upload(event: Event) {
         </p>
         <p v-if="!ready && !fatal" class="panel empty">正在读取工作空间…</p>
         <template v-if="ready">
+          <Team v-if="page === '成员管理' && manager" />
           <Studio
-            v-if="active"
+            v-else-if="active"
             :key="active.id"
             :entry="active"
             :runs="profile.runs.filter((r) => r.appId === active!.id)"
@@ -503,7 +525,7 @@ async function upload(event: Event) {
                       打开智能客服助手</button
                     >。
                   </p>
-                  <div class="actions">
+                  <div class="actions" v-if="editable">
                     <button class="btn primary" @click="create()"><Plus />新建应用</button>
                     <button class="btn secondary" @click="go('模板中心')">
                       <LayoutTemplate />浏览模板
@@ -549,12 +571,12 @@ async function upload(event: Event) {
               <h1>{{ page }}</h1>
               <button
                 class="btn primary"
-                v-if="['我的应用', '智能体', '工作流'].includes(page)"
+                v-if="editable && ['我的应用', '智能体', '工作流'].includes(page)"
                 @click="create()"
               >
                 <Plus />新建应用
               </button>
-              <button v-else-if="page === '知识库'" class="btn primary" @click="editDoc()">
+              <button v-else-if="page === '知识库' && editable" class="btn primary" @click="editDoc()">
                 <Plus />添加资料</button
               ><button v-else class="link" @click="go('工作台')">返回工作台<ArrowRight /></button>
             </div>
@@ -569,7 +591,9 @@ async function upload(event: Event) {
                   <h2>{{ d.title }}</h2>
                   <span class="citation">{{ d.keywords }}</span>
                   <p class="clamp">{{ d.body }}</p>
-                  <button class="link" @click="editDoc(d)">查看和编辑<ChevronRight /></button>
+                  <button class="link" @click="editDoc(d)">
+                    {{ editable ? '查看和编辑' : '查看原文' }}<ChevronRight />
+                  </button>
                 </article>
               </div>
               <div v-if="!docs.length" class="empty panel">
@@ -757,7 +781,7 @@ async function upload(event: Event) {
           >
             <Star />{{ selected.favorite ? '取消收藏' : '加入收藏' }}
           </button>
-          <button @click="create(selected)"><Plus />复制为新应用</button>
+          <button v-if="editable" @click="create(selected)"><Plus />复制为新应用</button>
         </div></template
       >
       <template v-if="overlay === '运行详情' && selectedRun">
@@ -804,9 +828,7 @@ async function upload(event: Event) {
         ><h2>本月 {{ knownUsage(month) }} Token</h2>
         <p>
           共运行 {{ month.length }} 次。本地规则和直接引用知识库不消耗模型 Token。共
-          {{
-            month.filter((r) => r.answer.tokens == null).length
-          }}
+          {{ month.filter((r) => r.answer.tokens == null).length }}
           条记录未返回用量，「≥」仅统计已知部分。Token 表示文本用量，本机推理不产生云端调用费。
         </p></template
       >
@@ -815,11 +837,37 @@ async function upload(event: Event) {
         @submit.prevent="mutate('/profile', 'PUT', { name: editedName })"
       >
         <label>显示名称<input v-model="editedName" maxlength="16" required /></label>
-        <p>名称、收藏、应用与运行记录保存在本机工作空间。</p>
+        <p v-if="user">{{ user.organization }} · {{ roles[user.role] }}<br />{{ user.email }}</p>
         <button class="btn primary" :disabled="busy">保存修改</button>
+        <div class="account-actions">
+          <button type="button" class="link" @click="show('修改密码')">修改密码</button>
+          <button type="button" class="link error" :disabled="busy" @click="accountAction(false)">
+            退出登录
+          </button>
+        </div>
       </form>
+      <form v-if="overlay === '修改密码'" @submit.prevent="accountAction(true)">
+        <label
+          >当前密码<input type="password" v-model="oldPass" required autocomplete="current-password"
+        /></label>
+        <label
+          >新密码<input
+            type="password"
+            v-model="newPass"
+            required
+            minlength="10"
+            maxlength="72"
+            autocomplete="new-password"
+        /></label>
+        <p>请设置至少 10 个字符。修改后所有设备都需要重新登录。</p>
+        <button class="btn primary" :disabled="busy">修改密码并退出</button>
+      </form>
+      <template v-if="overlay === '知识条目' && !editable"
+        ><h2>{{ doc.title }}</h2>
+        <div class="prose">{{ doc.body }}</div></template
+      >
       <form
-        v-if="overlay === '知识条目'"
+        v-if="overlay === '知识条目' && editable"
         @submit.prevent="mutate(doc.id ? '/docs/' + doc.id : '/docs', doc.id ? 'PUT' : 'POST', doc)"
       >
         <label>导入文本（可选）<input type="file" accept=".txt,.md" @change="upload" /></label>
@@ -853,7 +901,8 @@ async function upload(event: Event) {
       >
       <template v-if="overlay === '使用帮助'"
         ><p>
-          在「AI 对话」连续提问或停止生成。智能客服先检索条款，未命中时提示人工核实。模型来源显示在对话区顶部。
+          在「AI
+          对话」连续提问或停止生成。智能客服先检索条款，未命中时提示人工核实。模型来源显示在对话区顶部。
         </p>
         <p>
           按 Ctrl / Command + K

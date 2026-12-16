@@ -1,0 +1,209 @@
+.gateway {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 15% 0%, #e0f5ef, transparent 62%), #f3f7f8;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 22px;
+  padding: 24px 14px;
+}
+.auth-box {
+  width: min(100%, 464px);
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 12px 60px #16473e10;
+  border: 1px solid #dfe9e6;
+  overflow: hidden;
+}
+.auth-art {
+  height: 118px;
+  position: relative;
+  background: #e6f7f1;
+}
+.auth-art canvas {
+  width: 126%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: -11%;
+}
+.auth-art .brand {
+  position: relative;
+  height: 100%;
+  padding: 0 34px;
+  background: linear-gradient(90deg, #e5f7f2 10%, #e5f7f2ed 36%, transparent 74%);
+}
+.access {
+  padding: 25px 36px 26px;
+}
+.access h1 {
+  font-size: 24px;
+}
+.access p,
+.gateway small,
+.team p,
+.team small {
+  color: var(--muted);
+  line-height: 1.75;
+  margin: 6px 0 16px;
+}
+.access label,
+.team label {
+  display: block;
+  margin: 14px 0 0;
+  font-weight: 500;
+}
+.access input,
+.team input,
+.team select {
+  padding: 11px 12px;
+  min-height: 44px;
+  border-radius: 9px;
+  background: white;
+  width: 100%;
+  border: 1px solid #cad6dd;
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 400;
+}
+.access .btn {
+  width: 100%;
+  min-height: 45px;
+  margin-top: 22px;
+}
+.passbox {
+  position: relative;
+}
+.passbox input {
+  padding-right: 48px;
+}
+.passbox .icon {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 44px;
+  height: 43px;
+}
+.access .link {
+  display: flex;
+  width: 100%;
+  height: 44px;
+  color: var(--accent);
+  margin-top: 8px;
+}
+.access details {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 5px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.access summary {
+  cursor: pointer;
+}
+.gateway small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.access .error,
+.team .error {
+  color: #b03730;
+}
+.workspace span:nth-child(2) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team .panel {
+  padding: 20px 24px;
+  margin-bottom: 18px;
+}
+.team .member,
+.team form,
+.account-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.team .member {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.team .member > div:first-child,
+.team form label:first-child {
+  flex: 1;
+  min-width: 150px;
+  overflow-wrap: anywhere;
+}
+.team .member select {
+  width: auto;
+  min-width: 112px;
+  margin: 0;
+}
+.team form {
+  align-items: end;
+}
+.team form .btn,
+.team .member .btn {
+  min-height: 44px;
+}
+.team .member small {
+  display: block;
+  margin: 4px 0 0;
+}
+.team .invite-result {
+  background: #e9f7f3;
+  padding: 12px;
+  border-radius: 12px;
+  margin-top: 14px;
+}
+.team .invite-result input {
+  font-size: 13px;
+}
+.team h2 {
+  margin-bottom: 12px;
+}
+.team input:disabled,
+.team select:disabled {
+  background: #f5f7f8;
+  opacity: 1;
+}
+.team select {
+  cursor: pointer;
+}
+.account-actions {
+  margin-top: 16px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.account-actions button {
+  min-height: 44px;
+}
+@media (max-width: 560px) {
+  .auth-art {
+    height: 94px;
+  }
+  .access {
+    padding: 22px;
+  }
+  .auth-art .brand {
+    padding: 0 20px;
+  }
+  .team .panel {
+    padding: 16px;
+  }
+  .team .member > div:first-child,
+  .team form label:first-child {
+    flex-basis: 100%;
+  }
+  .team form label {
+    margin-top: 6px;
+  }
+  .team .member {
+    gap: 10px;
+  }
+}

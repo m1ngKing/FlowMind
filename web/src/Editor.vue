@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { manager } from './session'
 import {
   VueFlow,
   Background,
@@ -95,7 +96,7 @@ async function save(publish: boolean) {
       <label>应用名称<input v-model="draft.name" maxlength="32" /></label>
       <label>描述<input v-model="draft.summary" maxlength="120" /></label>
       <button class="btn secondary" :disabled="busy" @click="save(false)">保存草稿</button>
-      <button class="btn primary" :disabled="busy" @click="save(true)">保存并发布</button>
+      <button v-if="manager" class="btn primary" :disabled="busy" @click="save(true)">保存并发布</button>
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="board">

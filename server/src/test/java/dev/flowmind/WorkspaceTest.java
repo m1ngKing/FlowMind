@@ -15,6 +15,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static dev.flowmind.Domain.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -27,6 +32,20 @@ class WorkspaceTest {
     static final ObjectMapper json = new ObjectMapper();
     @Autowired MockMvc mvc;
     @Autowired Workspace store;
+    @Autowired JdbcTemplate db;
+    private UsernamePasswordAuthenticationToken owner;
+
+    @BeforeEach void workspace() {
+        var actor=new Actor(uuid(),uuid(),"test@example.invalid","Test","Example",Actor.Role.OWNER,0);
+        owner=UsernamePasswordAuthenticationToken.authenticated(actor,null,List.of(new SimpleGrantedAuthority("ROLE_OWNER")));
+        db.update("insert into organizations values(?,?)",actor.org(),actor.organization());
+        db.update("insert into accounts(id,org_id,display_name,member_role,enabled) values(?,?,?,'OWNER',true)",
+            actor.id(),actor.org(),actor.name());
+        store.seed(actor.org());
+        asOwner();
+    }
+
+    private void asOwner(){SecurityContextHolder.getContext().setAuthentication(owner);}
 
     @DynamicPropertySource
     static void stub(DynamicPropertyRegistry props) throws IOException {
@@ -68,35 +87,37 @@ class WorkspaceTest {
 
     private Run ask(String input, UUID thread, int expected) throws Exception {
         var body = new RunsApi.Question(input,"support",thread,UUID.randomUUID(),false);
-        var result = mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON)
+        var result = mvc.perform(post("/api/runs").with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(body))).andExpect(status().is(expected)).andReturn();
         return json.readValue(result.getResponse().getContentAsByteArray(),Run.class);
     }
 
     @Test void persistsSuccessAndFailureButRejectsBlank() throws Exception {
         int before = store.runs().size();
-        mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/runs").with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
             .content("{\"message\":\"   \"}")).andExpect(status().isBadRequest());
         var thread = UUID.randomUUID();
         assertEquals("新会话",ask("怎么退货",thread,200).answer().reply());
         assertTrue(ask("那需要什么条件",thread,200).answer().reply().contains("怎么退货"));
         assertEquals("新会话",ask("那需要什么条件",UUID.randomUUID(),200).answer().reply());
         assertTrue(ask("故障",thread,502).error().contains("AI 服务"));
+        asOwner();
         assertEquals(before+4,store.runs().size());
-        mvc.perform(get("/api/workspace")).andExpect(status().isOk())
+        mvc.perform(get("/api/workspace").with(authentication(owner)).with(csrf())).andExpect(status().isOk())
             .andExpect(jsonPath("$.runs[0].answer.steps[0].elapsedMs").isNumber());
     }
 
     @Test void streamsDeltasThenCommitsAndNeverAcceptsTruncatedOutput() throws Exception {
         for (String input : List.of("普通对话","断流")) {
             var question = new RunsApi.Question(input,"chat",UUID.randomUUID(),UUID.randomUUID(),false);
-            String body = mvc.perform(post("/api/runs/stream").contentType(MediaType.APPLICATION_JSON)
+            String body = mvc.perform(post("/api/runs/stream").with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                     .content(json.writeValueAsBytes(question))).andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM))
                     .andReturn().getResponse().getContentAsString();
             assertTrue(body.startsWith("event: start"));
             assertTrue(body.contains("event: delta\ndata: {\"text\":\"你好\\n世界\"}\n\n"));
             var run = json.readValue(body.split("event: done\ndata: ")[1], Run.class);
+            asOwner();
             assertEquals(run,store.runs().getFirst());
             if (input.equals("断流")) {
                 assertTrue(run.error().contains("中断"));
@@ -121,20 +142,21 @@ class WorkspaceTest {
     @Test void publishedGraphSurvivesDraftChanges() throws Exception {
         var base = store.get("sales");
         String id = uuid();
-        store.insert(id,new App(id,"统计副本","工作流","",base.icon(),base.color(),false,
+        store.insert(Actor.current().org(),id,new App(id,"统计副本","工作流","",base.icon(),base.color(),false,
             base.nodes(),0,0,0),System.currentTimeMillis());
-        mvc.perform(post("/api/apps/"+id+"/publish")).andExpect(status().isOk());
+        mvc.perform(post("/api/apps/"+id+"/publish").with(authentication(owner)).with(csrf())).andExpect(status().isOk());
         var changed = new App(id,"新草稿","工作流","","Workflow","blue",false,
             List.of(new Node("task","format","草稿",List.of(),0,0)),1,0,0);
-        mvc.perform(put("/api/apps/"+id).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/apps/"+id).with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsBytes(changed))).andExpect(status().isOk());
+        asOwner();
         assertEquals(base.nodes(),store.release(store.get(id)));
         assertEquals(changed.nodes(),store.get(id).nodes());
         var body = new RunsApi.Question("1, 2, 3",id,null,UUID.randomUUID(),true);
-        mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/runs").with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsBytes(body))).andExpect(status().isOk())
             .andExpect(jsonPath("$.answer.reply").value(org.hamcrest.Matchers.containsString("总计 6")));
-        mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/runs").with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsBytes(body))).andExpect(status().isBadRequest());
     }
 }

@@ -1,3 +1,4 @@
+import { headers, checkStatus } from './session'
 import {
   Bot,
   Headset,
@@ -99,13 +100,14 @@ export async function api<T = void>(path: string, method = 'GET', data?: unknown
   try {
     res = await fetch('/api' + path, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: headers(),
       body: JSON.stringify(data),
       signal: AbortSignal.timeout(path === '/runs' ? 370000 : 15000),
     })
   } catch {
     throw new Error('无法连接工作台，请检查服务后重试')
   }
+  checkStatus(res.status)
   const text = await res.text()
   let result
   try {

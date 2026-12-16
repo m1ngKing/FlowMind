@@ -1,4 +1,5 @@
 import type { Run } from './demo'
+import { headers, checkStatus } from './session'
 
 type Request = Pick<Run, 'id' | 'message' | 'appId' | 'threadId'> & { published: boolean }
 
@@ -11,10 +12,11 @@ export async function streamRun(
 ): Promise<Run> {
   const response = await fetch('/api/runs/stream', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    headers: { ...headers(), Accept: 'text/event-stream' },
     body: JSON.stringify(request),
     signal,
   })
+  checkStatus(response.status)
   if (
     !response.ok ||
     !response.body ||

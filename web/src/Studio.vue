@@ -3,6 +3,7 @@ import { ref, computed, defineAsyncComponent, nextTick, onMounted, onBeforeUnmou
 import { ChevronRight, Plus, Send, Square, Settings2, MessagesSquare } from 'lucide-vue-next'
 import { api, stamp, symbols, type Entry, type Run } from './demo'
 import { streamRun } from './stream'
+import { editable } from './session'
 import RunInfo from './RunInfo.vue'
 const Editor = defineAsyncComponent(() => import('./Editor.vue'))
 const props = defineProps<{ entry: Entry; runs: Run[]; jump?: Run }>()
@@ -149,7 +150,7 @@ function saved(message: string) {
       <button class="link" @click="emit('back')">我的应用 <ChevronRight /></button>
       <span class="badge" :class="entry.color"><component :is="symbols[entry.icon]" /></span>
       <h2>{{ entry.name }}</h2>
-      <button class="btn secondary" :disabled="!!pending" @click="editing = !editing">
+      <button v-if="editable" class="btn secondary" :disabled="!!pending" @click="editing = !editing">
         <MessagesSquare v-if="editing" /><Settings2 v-else />{{
           editing ? '返回试运行' : entry.kind === '工作流' ? '编辑工作流' : '配置智能体'
         }}
