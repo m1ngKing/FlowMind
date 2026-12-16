@@ -1,0 +1,27 @@
+<script setup lang="ts">
+import { type Run, mode, stamp } from './demo'
+defineProps<{ run: Run }>()
+</script>
+<template>
+  <div class="runinfo">
+    <p>
+      {{ stamp(run.started) }} · {{ run.version ? '版本 v' + run.version : '草稿' }} ·
+      {{ run.elapsedMs }} ms · {{ run.answer.tokens ?? '未返回' }} Token
+    </p>
+    <div v-if="run.answer.source" class="citation">引用资料 · {{ run.answer.source }}</div>
+    <details :open="!!run.error">
+      <summary>执行步骤 · {{ run.answer.steps.length }}　{{ mode[run.answer.mode] }}</summary>
+      <ol class="steps">
+        <li
+          v-for="(step, i) of run.answer.steps"
+          :key="i"
+          :class="{ error: run.error && i === run.answer.steps.length - 1 }"
+        >
+          <span>{{ step.elapsedMs }} ms</span><b>{{ step.name }}</b>
+          <div class="prose">{{ step.detail }}</div>
+        </li>
+      </ol>
+      <small>运行编号 {{ run.id }}</small>
+    </details>
+  </div>
+</template>

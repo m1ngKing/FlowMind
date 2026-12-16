@@ -1,4 +1,5 @@
 .local/
+.flowmind/
 .venv/
 target/
 node_modules/

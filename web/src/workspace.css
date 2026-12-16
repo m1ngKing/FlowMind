@@ -1,0 +1,390 @@
+button:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+.error {
+  color: #b03730;
+}
+.warning {
+  padding: 16px;
+  margin-bottom: 18px;
+}
+.clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 12px 0;
+  white-space: pre-wrap;
+}
+.docs article,
+.prose,
+.studio,
+.inside,
+.row-name,
+.citation {
+  overflow-wrap: anywhere;
+}
+.prose {
+  white-space: pre-wrap;
+  line-height: 1.85;
+}
+.docquery,
+.editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #46555e;
+  font-size: 13px;
+  min-width: 0;
+}
+.docquery {
+  max-width: 500px;
+  margin-bottom: 20px;
+}
+.docquery input,
+.studio :is(select, input, textarea) {
+  border-radius: 9px;
+  border: 1px solid #dce4e7;
+  padding: 10px;
+  min-width: 0;
+  background: white;
+  color: #182930;
+}
+.docquery input,
+.editor :is(input:not([type='checkbox']), textarea, select) {
+  width: 100%;
+}
+.studio-top,
+.chat-tools,
+.composer > div,
+.edit-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.studio-top {
+  margin-bottom: 18px;
+}
+.studio-top h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-top .btn {
+  margin-left: auto;
+}
+.studio-top .link {
+  white-space: nowrap;
+}
+.conversation {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  height: max(580px, calc(100dvh - 180px));
+  overflow: hidden;
+}
+.sessions {
+  background: #fbfcfd;
+  border-right: 1px solid var(--line);
+  padding: 20px 14px;
+  overflow: auto;
+}
+.sessions p {
+  font-size: 12px;
+  margin: 25px 10px 10px;
+  color: var(--muted);
+}
+.sessions button {
+  width: 100%;
+  margin-bottom: 6px;
+}
+.sessions button:not(.btn) {
+  display: block;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+.sessions button[aria-pressed='true'],
+.sessions button:hover,
+.suggestions button:hover {
+  background: var(--tint);
+  color: var(--accent);
+}
+.sessions b {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.sessions small,
+.runinfo,
+.composer small,
+.chat-tools,
+.welcome p,
+.editor p:not(.error) {
+  color: var(--muted);
+  font-size: 13px;
+}
+.chat {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chat-tools {
+  padding: 12px 24px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.messages {
+  flex: 1;
+  overflow: auto;
+  padding: 20px clamp(16px, 4vw, 64px);
+}
+.welcome {
+  text-align: center;
+  max-width: 520px;
+  margin: clamp(25px, 9vh, 120px) auto;
+}
+.welcome h2 {
+  font-size: 23px;
+  margin: 14px 0 6px;
+}
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 26px;
+}
+.suggestions button {
+  padding: 10px 16px;
+  border: 1px solid #d8e9e6;
+  color: #156b61;
+  border-radius: 18px;
+}
+.turn {
+  margin: 4px 0 24px;
+}
+.question {
+  max-width: 86%;
+  margin: 0 0 18px auto;
+  background: var(--tint);
+  width: fit-content;
+  padding: 11px 18px;
+  border-radius: 16px 16px 3px 16px;
+  color: #113f38;
+}
+.answer b {
+  display: inline-block;
+  margin-bottom: 6px;
+}
+.runinfo {
+  margin: 10px 0;
+}
+.runinfo summary {
+  cursor: pointer;
+  padding: 8px 0;
+  color: var(--accent);
+}
+.runinfo .steps {
+  margin: 4px 0 10px;
+  color: #314453;
+}
+.runinfo .steps span {
+  margin-left: 12px;
+}
+.citation {
+  display: inline-block;
+  background: #eef8f5;
+  color: #17685a;
+  border-radius: 6px;
+  padding: 5px 10px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.composer {
+  margin: 0 clamp(12px, 3vw, 50px) 22px;
+  border: 1px solid #cdddda;
+  background: white;
+  border-radius: 16px;
+  padding: 10px 14px;
+  box-shadow: 0 4px 16px #193f4309;
+}
+.composer:focus-within {
+  border-color: #3ea894;
+  box-shadow: 0 0 0 3px var(--tint);
+}
+.studio .composer textarea {
+  width: 100%;
+  resize: vertical;
+  border: none;
+  outline: none;
+  padding: 6px;
+}
+.composer > div {
+  justify-content: space-between;
+}
+.editor {
+  padding: 22px;
+}
+.edit-head {
+  align-items: end;
+  flex-wrap: wrap;
+}
+.edit-head label {
+  flex: 1;
+  min-width: 155px;
+}
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 265px;
+  gap: 20px;
+  margin: 20px 0;
+}
+.canvas {
+  height: 100%;
+  min-height: 440px;
+  background: #f5f9f9;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.canvas .vue-flow__node-default {
+  padding: 16px;
+  border-radius: 10px;
+  background: white;
+  border: 1px solid #31a593;
+  color: #17594f;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow: 0 3px 12px #1632410d;
+}
+.canvas .vue-flow__node.selected {
+  border: 2px solid var(--accent);
+  background: #e3f9f2;
+}
+.canvas .vue-flow__handle {
+  background: var(--accent);
+  width: 12px;
+  height: 12px;
+}
+.canvas .vue-flow__edge-path {
+  stroke: #118770;
+  stroke-width: 2;
+}
+.config {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 0;
+}
+.config fieldset {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+}
+.config fieldset label {
+  flex-direction: row;
+  align-items: center;
+  min-height: 30px;
+}
+.config .actions {
+  align-items: end;
+}
+.config .link {
+  align-self: start;
+}
+.editor p.error {
+  margin-top: 12px;
+}
+.row-name {
+  text-align: left;
+}
+@media (max-width: 1000px) {
+  .board {
+    grid-template-columns: 1fr;
+  }
+  .canvas {
+    height: 320px;
+    min-height: 0;
+  }
+  .conversation {
+    grid-template-columns: 166px minmax(0, 1fr);
+  }
+  .sessions {
+    padding: 10px;
+  }
+}
+@media (max-width: 720px) {
+  .studio-top {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .studio-top .link {
+    width: 100%;
+    justify-content: flex-start;
+    min-height: 26px;
+  }
+  .studio-top h2 {
+    max-width: calc(100% - 200px);
+    font-size: 15px;
+  }
+  .conversation {
+    display: flex;
+    flex-direction: column;
+    height: max(560px, calc(100dvh - 205px));
+  }
+  .sessions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .sessions button {
+    flex: none;
+    width: auto;
+    margin: 0;
+  }
+  .sessions button:not(.btn) {
+    max-width: 128px;
+    padding: 3px 10px;
+  }
+  .sessions p {
+    display: none;
+  }
+  .chat {
+    flex: 1;
+  }
+  .chat-tools {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  .welcome {
+    margin: 10px auto;
+  }
+  .welcome h2 {
+    font-size: 18px;
+  }
+  .suggestions {
+    margin-top: 12px;
+    gap: 6px;
+  }
+  .suggestions button {
+    font-size: 13px;
+    padding: 7px 12px;
+  }
+  .composer {
+    margin: 0 8px 8px;
+    padding: 6px 10px;
+  }
+  .composer textarea {
+    height: 60px;
+  }
+  .editor {
+    padding: 14px;
+  }
+}

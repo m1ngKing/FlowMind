@@ -1,69 +1,50 @@
 # FlowMind
 
-FlowMind 是一个从智能客服场景起步的 AI 工作流项目。第一版希望让用户输入售后问题，查看答复、引用条款和执行步骤，资料不足时得到人工核实建议。
+FlowMind 是一个本地 AI 工作流工作台。首个业务场景是电商售后。可以编辑知识条目、提问、核对答复依据、保存会话，也可以连接节点并试运行自己的工作流。
 
-[项目进度](PROGRESS.md) · [需求初稿](docs/requirements/overview.md) · [界面设计规范](design-system/flowmind/MASTER.md) · [开发任务](https://github.com/m1ngKing/FlowMind/issues)
+[项目进度](PROGRESS.md) · [需求初稿](docs/requirements/overview.md) · [前端规范](design-system/flowmind/MASTER.md) · [联调记录](docs/learning/02-workspace.md) · [开发任务](https://github.com/m1ngKing/FlowMind/issues)
 
-## 预览工作台
+## 本地启动
 
-在项目根目录打开 PowerShell，首次运行时用 `npm.cmd ci` 安装锁定的依赖。
-
-```powershell
-Set-Location web
-npm.cmd ci
-npm.cmd run dev
-```
-
-打开终端显示的本地地址。点击「浏览模板」创建智能客服草稿，或点击横幅中的异常提示查看失败步骤。按 Ctrl + K 搜索应用。在 `web` 目录运行 `npm.cmd run build` 可以检查类型并构建前端。
-
-[工作台原型](design-system/flowmind/pages/dashboard.md) 使用演示数据，可单独运行。草稿、收藏、显示名称和通知已读状态保存在当前浏览器，尚未连接 Java、Python 服务或真实模型。
-
-## 检查 Java 服务
-
-使用 JDK 21 和 Maven，在项目根目录运行以下命令。
-
-```shell
-mvn -f server/pom.xml spring-boot:run
-```
-
-看到 `Started FlowMind` 后，在浏览器打开 [GET /api/health](http://localhost:18180/api/health)。正常时会收到 HTTP 200 和 JSON 响应。
-
-```json
-{"service":"FlowMind","status":"UP"}
-```
-
-`UP` 仅表示 Java 服务可以响应 HTTP 请求。此接口不调用 Python、数据库或大模型。按 `Ctrl+C` 停止服务。
-
-运行 `mvn -f server/pom.xml test` 可以自动验证状态码、响应类型和 JSON 字段。详见[第一个接口的学习笔记](docs/learning/01-health.md)。
-
-## 客服示例
-
-Python 服务通过 LangGraph 编排两条路径。默认演示模式使用本地示例条款，无需模型密钥。
-
-| 输入示例 | 预期结果 |
-| --- | --- |
-| 收到商品后多久能退货？ | 返回示例退货条款、来源和执行步骤 |
-| 有优惠券吗？ | 提示资料不足，建议联系人工客服 |
-| 只有空格 | 拒绝无效输入 |
-
-示例检索使用关键词匹配。向量检索、真实模型联调和网页问答仍在计划中。
-
-## 代码结构
-
-| 目录 | 技术 | 职责 |
-| --- | --- | --- |
-| [server](server/) | Java 21、Spring Boot | 接收问题，调用 Python 服务，返回运行编号和耗时 |
-| [ai](ai/) | FastAPI、LangChain、LangGraph | 查询示例条款、选择回答路径、生成回复 |
-| [web](web/) | Vue 3、TypeScript、Vite | 工作台原型，支持创建草稿、搜索应用和查看演示运行详情 |
-
-## 在本地验证客服流程
-
-在项目根目录使用 Python 3.12 创建虚拟环境。下面是 Windows PowerShell 命令，已有环境可直接运行最后一行。
+使用 JDK 21、Maven、Python 3.12 和 Node.js 24。下面的 PowerShell 命令从仓库根目录执行。首次安装或依赖变化时运行以下命令。
 
 ```powershell
 python -m venv .venv
 & .\.venv\Scripts\python.exe -m pip install -r ai/requirements.txt
-& .\.venv\Scripts\python.exe -m unittest discover -s ai -v
+npm.cmd --prefix web ci
 ```
 
-[测试用例](ai/test_main.py) 覆盖空输入、未命中、同时命中多条政策和模拟模型调用。测试范围限于 Python 服务。
+分别在三个终端启动服务，保持窗口运行。修改 Java 后重新打包并启动。按 Ctrl+C 停止相应服务。
+
+| 服务 | 启动命令 | 本机端口 |
+| --- | --- | --- |
+| Python | `& .\.venv\Scripts\python.exe -m uvicorn main:app --app-dir ai --host 127.0.0.1 --port 18181` | 18181 |
+| Java | `mvn -f server/pom.xml package` 成功后运行 `java -jar server/target/flowmind-0.1.0.jar` | 18180 |
+| Vue | `npm.cmd --prefix web run dev -- --strictPort` | 5173 |
+
+打开[工作台](http://127.0.0.1:5173/)。Vite 将 /api 请求转发给 Spring Boot。[健康接口](http://127.0.0.1:18180/api/health) 只检查 Java 是否在线，详见[第一个接口](docs/learning/01-health.md)。
+
+## 试用路径
+
+1. 打开「智能客服助手」，发送“退货期限是多久？”，展开执行步骤。追问“那需要什么条件？”可沿用上一轮的主题。切换到新会话后再问，观察人工核实提示。
+2. 在「知识库」添加资料或导入 UTF-8 TXT、Markdown，填写关键词并保存。新问题匹配关键词时会显示条目标题和原文。初始资料仅作学习示例。
+3. 从「模板中心」复制销售数据分析，输入 `120, 350, 80`。编辑工作流，添加文本模板节点，填入 `本日汇总：{{input}}`，保存并发布。切换到发布版试运行。
+4. 输入非数字，进入「运行记录」筛选失败项。详情可查看失败步骤并带入原输入，修改后点击发送会完整重跑。
+5. Ctrl / Command + K 搜索应用。可在更多操作收藏、复制应用，在空间设置修改名称。旧原型的同源浏览器草稿可从「我的应用」按名称导入，节点使用新应用的默认配置。
+
+## 数据和运行边界
+
+- 当前为单人本地空间，无登录和租户隔离。用同一工作目录启动 Java，H2 数据保存在 `.flowmind/`，包含消息、条款、应用、运行结果和发布快照。不要提交数据库或放入真实客户资料。可用 `FLOWMIND_DB` 指定 H2 JDBC URL。
+- 本地模式使用关键词检索、有限追问规则、文本模板、邮件关键词分类和数字计算。运行记录和统计来自实际调用。不会自动触达客户、提交工单或查询订单。
+- 模型生成和翻译需要显式配置。仅在 Python 进程设置 `FLOWMIND_MODE=model`、`FLOWMIND_URL`、`FLOWMIND_MODEL` 和 `FLOWMIND_KEY`，再重启该服务。会将输入、上一轮主题及命中条款发送至配置的模型提供方，可能产生费用。不要将密钥放进前端或提交仓库。未返回 Token 用量时显示未知。
+- 工作流支持 1 至 12 个节点。独立分支按拓扑顺序逐个执行，多个上游按连线顺序合并。草稿允许暂存未完成配置，运行和发布时校验。发布保存节点快照，运行时仍读取当前知识库。界面可选择最新发布版。停止执行会尝试中断 Java 的等待，已发送的模型请求可能仍在服务端运行。
+
+## 验证
+
+```powershell
+mvn -f server/pom.xml test
+& .\.venv\Scripts\python.exe -m unittest discover -s ai -v
+npm.cmd --prefix web run build
+```
+
+[server](server/) 管理工作空间和执行图，[ai](ai/) 用 FastAPI、LangGraph 与 LangChain 处理问答，[web](web/) 提供 Vue 3、TypeScript 和 Vue Flow 操作界面。

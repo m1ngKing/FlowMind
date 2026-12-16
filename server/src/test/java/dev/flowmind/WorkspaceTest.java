@@ -1,0 +1,103 @@
+package dev.flowmind;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import static dev.flowmind.Domain.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties="spring.datasource.url=jdbc:h2:mem:workspace")
+@AutoConfigureMockMvc
+class WorkspaceTest {
+    static HttpServer ai;
+    static final ObjectMapper json = new ObjectMapper();
+    @Autowired MockMvc mvc;
+    @Autowired Workspace store;
+
+    @DynamicPropertySource
+    static void stub(DynamicPropertyRegistry props) throws IOException {
+        ai = HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        ai.createContext("/support", exchange -> {
+            try (exchange) {
+                var input = json.readTree(exchange.getRequestBody());
+                if (input.path("message").asText().equals("故障")) {
+                    exchange.sendResponseHeaders(503,-1);
+                    return;
+                }
+                String result = input.path("previous").asText();
+                if (result.isEmpty()) result = "新会话";
+                var bytes = json.writeValueAsBytes(new Answer(result,"退货条款","demo",List.of(),0));
+                exchange.getResponseHeaders().set("Content-Type","application/json");
+                exchange.sendResponseHeaders(200,bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
+        });
+        ai.start();
+        props.add("ai.base-url",()->"http://127.0.0.1:"+ai.getAddress().getPort());
+    }
+
+    @AfterAll static void tearDown() { ai.stop(0); }
+
+    private Run ask(String input, UUID thread, int expected) throws Exception {
+        var body = new RunsApi.Question(input,"support",thread,UUID.randomUUID(),false);
+        var result = mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(body))).andExpect(status().is(expected)).andReturn();
+        return json.readValue(result.getResponse().getContentAsByteArray(),Run.class);
+    }
+
+    @Test void persistsSuccessAndFailureButRejectsBlank() throws Exception {
+        int before = store.runs().size();
+        mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"message\":\"   \"}")).andExpect(status().isBadRequest());
+        var thread = UUID.randomUUID();
+        assertEquals("新会话",ask("怎么退货",thread,200).answer().reply());
+        assertTrue(ask("那需要什么条件",thread,200).answer().reply().contains("怎么退货"));
+        assertEquals("新会话",ask("那需要什么条件",UUID.randomUUID(),200).answer().reply());
+        assertTrue(ask("故障",thread,502).error().contains("AI 服务"));
+        assertEquals(before+4,store.runs().size());
+        mvc.perform(get("/api/workspace")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.runs[0].answer.steps[0].elapsedMs").isNumber());
+    }
+
+    @Test void ordersDependenciesAndRejectsCycles() {
+        var a = new Node("a","stats","",List.of(),0,0);
+        var b = new Node("b","format","结果：{{input}}",List.of("a"),10,0);
+        assertEquals(List.of(a,b),Engine.order(List.of(b,a)));
+        var cycle = new Node("a","stats","",List.of("b"),0,0);
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            ()->Engine.order(List.of(b,cycle)));
+    }
+
+    @Test void publishedGraphSurvivesDraftChanges() throws Exception {
+        var base = store.get("sales");
+        String id = uuid();
+        store.insert(id,new App(id,"统计副本","工作流","",base.icon(),base.color(),false,
+            base.nodes(),0,0,0),System.currentTimeMillis());
+        mvc.perform(post("/api/apps/"+id+"/publish")).andExpect(status().isOk());
+        var changed = new App(id,"新草稿","工作流","","Workflow","blue",false,
+            List.of(new Node("task","format","草稿",List.of(),0,0)),1,0,0);
+        mvc.perform(put("/api/apps/"+id).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsBytes(changed))).andExpect(status().isOk());
+        assertEquals(base.nodes(),store.release(store.get(id)));
+        assertEquals(changed.nodes(),store.get(id).nodes());
+        var body = new RunsApi.Question("1, 2, 3",id,null,UUID.randomUUID(),true);
+        mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsBytes(body))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.answer.reply").value(org.hamcrest.Matchers.containsString("总计 6")));
+        mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsBytes(body))).andExpect(status().isBadRequest());
+    }
+}

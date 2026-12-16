@@ -1,21 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
-  Activity,
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   Bell,
-  BookOpen,
   Bot,
   Boxes,
-  Check,
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
   CircleCheck,
   CircleHelp,
-  CircleX,
   Coins,
   Database,
   Ellipsis,
@@ -38,8 +34,21 @@ import {
 } from 'lucide-vue-next'
 import Landscape from './Landscape.vue'
 import Trend from './Trend.vue'
-import { examples, runs, symbols, type Kind, type Entry, type Run } from './demo'
+import {
+  api,
+  newNode,
+  symbols,
+  stamp,
+  readLegacy,
+  type Entry,
+  type Workspace,
+  type Run,
+  type Doc,
+} from './demo'
 
+import RunInfo from './RunInfo.vue'
+import Studio from './Studio.vue'
+import './workspace.css'
 const groups = [
   {
     title: '',
@@ -65,18 +74,62 @@ const groups = [
     ],
   },
 ]
-const storageKey = 'flowmind.preview.v1'
-type Profile = { name: string; apps: Entry[]; stars: string[]; read: boolean }
-function readProfile(): Profile {
-  const empty = { name: 'Ming', apps: [], stars: [], read: false }
+
+const profile = ref<Workspace>({ name: '', readUntil: 0, apps: [], templates: [], docs: [], runs: [] })
+const drafts = readLegacy()
+const leftovers = computed(() =>
+  drafts.filter((d) => !profile.value.apps.some((a) => a.name === d.name)),
+)
+const ready = ref(false),
+  busy = ref(false),
+  fatal = ref(''),
+  docSearch = ref('')
+const doc = ref<Doc>({ id: '', title: '', body: '', keywords: '' })
+const docs = computed(() =>
+  profile.value.docs.filter((d) =>
+    (d.title + d.keywords + d.body).toLowerCase().includes(docSearch.value.trim().toLowerCase()),
+  ),
+)
+const activeId = ref(location.hash.slice(1)),
+  active = computed(() => profile.value.apps.find((a) => a.id === activeId.value))
+const jump = ref<Run>()
+const unread = computed(() =>
+  profile.value.runs.filter((r) => r.error && r.started > profile.value.readUntil),
+)
+const apps = computed(() => profile.value.apps)
+const selected = ref<Entry>()
+const selectedRun = ref<Run>()
+const template = ref<Entry>()
+const now = ref(new Date())
+const month = computed(() =>
+  profile.value.runs.filter(
+    (r) => r.started >= new Date(now.value.getFullYear(), now.value.getMonth(), 1).getTime(),
+  ),
+)
+function usage(list: Run[]) {
+  return list.some((r) => r.answer.tokens == null)
+    ? null
+    : list.reduce((s, r) => s + (r.answer.tokens ?? 0), 0)
+}
+const timer = window.setInterval(() => (now.value = new Date()), 60000)
+onBeforeUnmount(() => clearInterval(timer))
+let generation = 0
+async function refresh() {
+  const version = ++generation
   try {
-    return JSON.parse(localStorage.getItem(storageKey) || 'null') ?? empty
-  } catch {
-    return empty
+    const result = await api<Workspace>('/workspace')
+    if (generation !== version) return
+    profile.value = result
+    ready.value = true
+    fatal.value = ''
+    now.value = new Date()
+    if (activeId.value && !active.value) go('工作台')
+  } catch (e) {
+    if (generation === version) fatal.value = (e as Error).message
   }
 }
-const profile = ref(readProfile())
-const page = ref('工作台')
+onMounted(refresh)
+const page = ref(activeId.value ? '应用空间' : '工作台')
 const collapsed = ref(false)
 const mobile = ref(false)
 const narrow = window.matchMedia('(max-width: 850px)')
@@ -85,14 +138,11 @@ const modal = ref<HTMLDialogElement>()
 const overlay = ref('')
 const query = ref('')
 const state = ref('全部状态')
-const kind = ref<Kind>('智能体')
+const kind = ref<Entry['kind']>('智能体')
 const newName = ref('')
 const summary = ref('')
 const editedName = ref('')
 const inputError = ref('')
-const selected = ref<Entry>(examples[0])
-const selectedRun = ref<Run>(runs[0])
-const template = ref<Entry>()
 const statIndex = ref(0)
 const toast = ref('')
 let timeout: number
@@ -101,15 +151,10 @@ function notify(message: string) {
   clearTimeout(timeout)
   timeout = window.setTimeout(() => (toast.value = ''), 3100)
 }
-function save(message: string) {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(profile.value))
-    notify(message)
-  } catch {
-    notify('无法访问本地存储，本次修改仅在当前页面有效')
-  }
-}
 function go(to: string) {
+  activeId.value = ''
+  jump.value = undefined
+  history.replaceState(null, '', location.pathname)
   page.value = to
   document.title = 'FlowMind · ' + to
   state.value = '全部状态'
@@ -130,6 +175,7 @@ function show(title: string) {
   })
 }
 function close() {
+  if (busy.value) return
   modal.value?.close()
   overlay.value = ''
 }
@@ -159,144 +205,143 @@ onBeforeUnmount(() => {
 })
 const hour = new Date().getHours()
 const greeting = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好'
-const all = computed(() => [...profile.value.apps, ...examples])
+
+function view(app: Entry, run?: Run) {
+  go('应用空间')
+  activeId.value = app.id
+  jump.value = run
+  history.replaceState(null, '', '#' + app.id)
+  document.title = 'FlowMind · ' + app.name
+}
 const home = computed(() => page.value === '工作台')
 const templates = computed(() => page.value === '模板中心')
-const listing = computed(() => {
-  if (home.value) return all.value.slice(0, 3)
-  if (templates.value) return examples
-  if (page.value === '我的收藏') return all.value.filter((app) => isStar(app))
-  return all.value.filter((app) => page.value === '我的应用' || app.kind === page.value)
-})
-const filteredRuns = computed(() =>
-  runs.filter((r) => state.value === '全部状态' || state.value === r.state),
+const listing = computed(() =>
+  home.value
+    ? apps.value.slice(0, 3)
+    : templates.value
+      ? profile.value.templates
+      : apps.value.filter(
+          (a) =>
+            page.value === '我的应用' ||
+            a.kind === page.value ||
+            (page.value === '我的收藏' && a.favorite),
+        ),
 )
 const results = computed(() =>
-  all.value.filter((app) =>
-    (app.name + app.kind + app.summary).toLowerCase().includes(query.value.trim().toLowerCase()),
+  apps.value.filter((a) =>
+    (a.name + a.summary + a.kind).toLowerCase().includes(query.value.trim().toLowerCase()),
   ),
 )
-const stats = computed(() => [
-  {
-    label: '应用总数',
-    icon: Shapes,
-    metric: all.value.length,
-    unit: '',
-    compare: '较上周',
-    change: String(all.value.length - 4),
-    color: 'green',
-    history: [4, 4, 5, 4, 5, 5, all.value.length],
-  },
-  {
-    label: '今日运行次数',
-    icon: Zap,
-    metric: '1,284',
-    unit: '',
-    compare: '较昨日',
-    change: '18.6%',
-    color: 'blue',
-    history: [846, 1011, 932, 1152, 1044, 1083, 1284],
-  },
-  {
-    label: '运行成功率',
-    icon: CircleCheck,
-    metric: '98.6',
-    unit: '%',
-    compare: '较昨日',
-    change: '1.2%',
-    color: 'purple',
-    history: [95.7, 97, 96.2, 98, 97.2, 97.4, 98.6],
-  },
-  {
-    label: '今日 Token 消耗',
-    icon: Coins,
-    metric: '326.4',
-    unit: 'K',
-    compare: '较昨日',
-    change: '5.3%',
-    color: 'orange',
-    history: [379.4, 417.5, 363.4, 402.9, 333.5, 344.7, 326.4],
-  },
-])
-const knowledge = [
-  { title: '售后政策', text: '签收后 7 天内，商品及配件完好且未影响二次销售，可在订单详情中申请退货。' },
-  { title: '物流说明', text: '现货商品通常在付款后 48 小时内发出，预售商品以商品页标注的时间为准。' },
-  { title: '发票指南', text: '订单完成后，请在订单详情中选择「申请开票」，填写抬头和接收邮箱。' },
-]
-function showFailures() {
-  go('运行记录')
-  state.value = '失败'
+function appFor(r: Run) {
+  return apps.value.find((a) => a.id === r.appId)!
+}
+const filteredRuns = computed(() =>
+  profile.value.runs
+    .map((r) => ({ ...r, app: appFor(r), state: r.error ? '失败' : '成功' }))
+    .filter((r) => state.value === '全部状态' || r.state === state.value),
+)
+const stats = computed(() => {
+  const days = Array.from({ length: 8 }, (_, i) => {
+    const d = new Date(now.value)
+    d.setHours(0, 0, 0, 0)
+    const from = d.setDate(d.getDate() - 7 + i)
+    const to = d.setDate(d.getDate() + 1)
+    const list = profile.value.runs.filter((r) => r.started >= from && r.started < to)
+    return [
+      apps.value.filter((a) => a.created < to).length,
+      list.length,
+      list.length ? Math.round((1000 * list.filter((r) => !r.error).length) / list.length) / 10 : null,
+      usage(list),
+    ]
+  })
+  return ['应用总数', '今日运行次数', '运行成功率', '今日 Token 消耗'].map((label, i) => {
+    const history = days.slice(1).map((day) => day[i]),
+      metric = history[6],
+      prior = days[i === 0 ? 0 : 6][i]
+    const delta = metric == null || prior == null ? null : Math.round((metric - prior) * 10) / 10
+    return {
+      label,
+      history,
+      metric: metric ?? '—',
+      unit: i === 2 && metric != null ? '%' : '',
+      color: ['green', 'blue', 'purple', 'orange'][i],
+      icon: [Shapes, Zap, CircleCheck, Coins][i],
+      delta,
+      compare: i ? '较昨日' : '较上周',
+    }
+  })
+})
+async function mutate(path: string, method: string, data?: unknown, to?: string) {
+  if (busy.value) return
+  busy.value = true
+  inputError.value = ''
+  try {
+    const result = await api<Entry | undefined>(path, method, data)
+    await refresh()
+    busy.value = false
+    close()
+    if (result?.id) view(result)
+    else if (to) go(to)
+    notify('已保存')
+  } catch (e) {
+    inputError.value = (e as Error).message
+  } finally {
+    busy.value = false
+  }
 }
 function showTrend(index: number) {
   statIndex.value = index
   show('数据概览')
 }
+function showFailures() {
+  go('运行记录')
+  state.value = '失败'
+}
+function detail(run: Run) {
+  selectedRun.value = run
+  show('运行详情')
+}
 function showActions(app: Entry) {
   selected.value = app
   show('应用操作')
 }
-function view(app: Entry) {
-  selected.value = app
-  show('应用详情')
-}
-function isStar(app: Entry) {
-  return profile.value.stars.includes(app.id)
-}
-function star(app: Entry) {
-  const old = isStar(app)
-  profile.value.stars = old
-    ? profile.value.stars.filter((id) => id !== app.id)
-    : [...profile.value.stars, app.id]
-  close()
-  save(old ? '已取消收藏' : '已添加到我的收藏')
-}
-function detail(run: Run) {
-  if (run.error && !profile.value.read) {
-    profile.value.read = true
-    save('通知已读')
-  }
-  selectedRun.value = run
-  show('运行详情')
-}
-function create(base?: Entry) {
+function create(base?: Entry, legacy = false) {
   template.value = base
-  newName.value = base ? base.name + ' 副本' : ''
+  newName.value = base ? base.name + (legacy ? '' : ' 副本') : ''
   summary.value = base?.summary || ''
   kind.value = base?.kind ?? (page.value === '工作流' ? '工作流' : '智能体')
   show('新建应用')
 }
 function submit() {
-  const name = newName.value.trim()
-  if (!name || all.value.some((a) => a.name === name)) {
-    inputError.value = name ? '名称已存在，请换个名字' : '请输入应用名称'
-    return
-  }
-  const agent = kind.value === '智能体'
   const base = template.value?.kind === kind.value ? template.value : undefined
-  profile.value.apps.unshift({
-    name,
+  mutate('/apps', 'POST', {
+    name: newName.value,
     kind: kind.value,
-    id: 'draft-' + Date.now(),
-    summary: summary.value.trim() || '本地草稿',
-    icon: base?.icon || (agent ? 'Bot' : 'Workflow'),
-    color: base?.color || (agent ? 'green' : 'blue'),
-    steps: base?.steps ?? (agent ? ['接收提问', '生成答复'] : ['开始', '结束']),
-    edited: '本地草稿',
+    summary: summary.value,
+    icon: base?.icon,
+    nodes: base?.nodes ?? [newNode(kind.value === '智能体' ? 'support' : 'format')],
   })
-  save('应用草稿已保存在此浏览器')
-  go('我的应用')
 }
-function settings() {
-  if (!editedName.value.trim()) {
-    inputError.value = '请输入显示名称'
-    return
+function editDoc(item?: Doc) {
+  doc.value = item ? { ...item } : { id: '', title: '', keywords: '', body: '' }
+  show('知识条目')
+}
+async function upload(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  inputError.value = ''
+  try {
+    if (file.size > 16000) throw Error('请上传 4000 字以内的 UTF-8 文本')
+    const body = await file.text()
+    if (body.length > 4000 || body.includes('�') || !body.trim())
+      throw Error('请检查文本编码、内容和长度')
+    doc.value.body = body
+    doc.value.title ||= file.name.replace(/\.[^.]+$/, '')
+  } catch (e) {
+    inputError.value = (e as Error).message
   }
-  profile.value.name = editedName.value.trim()
-  close()
-  save('空间设置已更新')
 }
 </script>
-
 <template>
   <a class="skip" href="#main">跳到主内容</a>
   <div class="shell" :class="{ collapsed: collapsed && !mobile }">
@@ -334,7 +379,7 @@ function settings() {
               @click="go(link.name)"
             >
               <component :is="link.icon" /><span>{{ link.name }}</span>
-              <i v-if="link.name === '运行记录' && !profile.read"></i>
+              <i v-if="link.name === '运行记录' && unread.length"></i>
             </button>
           </section>
         </nav>
@@ -346,9 +391,9 @@ function settings() {
                 <ChevronRight :size="15" />
               </button>
             </div>
-            <meter min="0" max="10" value="3.68" aria-label="Token 已用 36.8%"></meter>
-            <div>
-              <span><b>3.68M</b> / 10M</span><span>36.8%</span>
+            <div style="margin-top: 8px">
+              <b>{{ usage(month) ?? '未返回' }}</b
+              ><span>共 {{ month.length }} 次运行</span>
             </div>
           </div>
           <button class="side-link mobile-only" @click="show('使用帮助')">
@@ -367,7 +412,7 @@ function settings() {
         </button>
         <span class="divider"></span>
         <strong>{{ page }}</strong>
-        <span class="demo">演示数据</span>
+        <span class="demo">本地空间</span>
         <div class="tools">
           <button class="search" title="搜索应用" aria-label="搜索应用" @click="show('搜索')">
             <Search :size="16" /><span>搜索应用...</span><kbd>Ctrl K</kbd>
@@ -378,10 +423,10 @@ function settings() {
           <button
             class="icon bell"
             title="通知"
-            :aria-label="profile.read ? '通知' : '通知，有一条未读'"
+            :aria-label="unread.length ? '通知，有未读' : '通知'"
             @click="show('通知')"
           >
-            <Bell /><i v-if="!profile.read"></i>
+            <Bell /><i v-if="unread.length"></i>
           </button>
           <span class="divider"></span>
           <button class="account" aria-label="个人设置" title="个人设置" @click="show('空间设置')">
@@ -393,148 +438,209 @@ function settings() {
       </header>
 
       <main id="main" tabindex="-1">
-        <template v-if="home">
-          <section class="hero">
-            <Landscape />
-            <div class="intro">
-              <h1>{{ greeting }}，{{ profile.name }}</h1>
-              <p>
-                今天应用已运行 <b>1,284</b> 次，<button @click="showFailures">
-                  {{ profile.read ? '查看异常记录' : '1 条异常记录待查看' }}</button
-                >。
-              </p>
-              <div class="actions">
-                <button class="btn primary" @click="create()"><Plus />新建应用</button>
-                <button class="btn secondary" @click="go('模板中心')"><LayoutTemplate />浏览模板</button>
-              </div>
-            </div>
-          </section>
-          <section class="stats" aria-label="运行概览">
-            <button
-              v-for="(item, index) in stats"
-              :key="item.label"
-              class="stat panel"
-              :class="item.color"
-              @click="showTrend(index)"
-            >
-              <span class="stat-label"><component :is="item.icon" :size="17" />{{ item.label }}</span>
-              <strong
-                >{{ item.metric }}<small>{{ item.unit }}</small></strong
-              >
-              <span class="compare"
-                >{{ item.compare }}
-                <b :class="{ down: index === 3 }"
-                  ><component :is="index === 3 ? ArrowDownRight : ArrowUpRight" :size="15" />{{
-                    item.change
-                  }}</b
-                ></span
-              >
-              <Trend :id="item.color" :data="item.history" />
-            </button>
-          </section>
-        </template>
-        <div v-else class="page-title">
-          <h1>{{ page }}</h1>
-          <button
-            class="btn primary"
-            v-if="['我的应用', '智能体', '工作流'].includes(page)"
-            @click="create()"
-          >
-            <Plus />新建应用
-          </button>
-          <button v-else class="link" @click="go('工作台')">返回工作台<ArrowRight /></button>
-        </div>
-
-        <section v-if="page === '知识库'" class="docs">
-          <article class="panel" v-for="doc in knowledge" :key="doc.title">
-            <FileText />
-            <h2>{{ doc.title }}</h2>
-            <p>{{ doc.text }}</p>
-          </article>
-        </section>
-        <section v-else-if="page !== '运行记录'" class="recent">
-          <div v-if="home" class="section-title">
-            <h2>最近使用</h2>
-            <button class="link" @click="go('我的应用')">全部应用<ChevronRight /></button>
-          </div>
-          <div class="grid">
-            <article v-for="app in listing" :key="app.id" class="panel tile">
-              <button class="app-link" @click="templates ? create(app) : view(app)">
-                <span class="badge" :class="app.color"><component :is="symbols[app.icon]" /></span>
-                <strong>{{ app.name }}</strong>
-                <span class="description">{{ app.summary }}</span>
-                <span class="meta"
-                  ><span>{{ app.kind }}</span>
-                  <template v-if="!templates"><i></i>{{ app.edited }}</template>
-                  <template v-else>使用模板 <ArrowRight :size="14" /></template>
-                </span>
-              </button>
+        <p v-if="fatal" role="alert" class="panel warning">
+          {{ fatal }} <button class="link" @click="refresh">重新连接</button>
+        </p>
+        <p v-if="!ready && !fatal" class="panel empty">正在读取工作空间…</p>
+        <template v-if="ready">
+          <Studio
+            v-if="active"
+            :key="active.id"
+            :entry="active"
+            :runs="profile.runs.filter((r) => r.appId === active!.id)"
+            :jump="jump"
+            @back="go('我的应用')"
+            @refresh="refresh"
+            @notice="notify" />
+          <template v-else>
+            <template v-if="home">
+              <section class="hero">
+                <Landscape />
+                <div class="intro">
+                  <h1>{{ greeting }}，{{ profile.name }}</h1>
+                  <p>
+                    今天应用已运行 <b>{{ stats[1].metric }}</b> 次，<button
+                      v-if="unread.length"
+                      @click="showFailures"
+                    >
+                      {{ unread.length }} 条异常待查看</button
+                    ><button v-else @click="view(apps.find((a) => a.id === 'support')!)">
+                      打开智能客服助手</button
+                    >。
+                  </p>
+                  <div class="actions">
+                    <button class="btn primary" @click="create()"><Plus />新建应用</button>
+                    <button class="btn secondary" @click="go('模板中心')">
+                      <LayoutTemplate />浏览模板
+                    </button>
+                  </div>
+                </div>
+              </section>
+              <section class="stats" aria-label="运行概览">
+                <button
+                  v-for="(item, index) in stats"
+                  :key="item.label"
+                  class="stat panel"
+                  :class="item.color"
+                  @click="showTrend(index)"
+                >
+                  <span class="stat-label"
+                    ><component :is="item.icon" :size="17" />{{ item.label }}</span
+                  >
+                  <strong
+                    >{{ item.metric }}<small>{{ item.unit }}</small></strong
+                  >
+                  <span class="compare"
+                    >{{ item.compare }}
+                    <b v-if="item.delta != null" :class="{ down: item.delta < 0 }"
+                      ><component
+                        v-if="item.delta"
+                        :is="item.delta < 0 ? ArrowDownRight : ArrowUpRight"
+                        :size="15"
+                      />{{
+                        item.delta ? Math.abs(item.delta) + (index === 2 ? ' 个百分点' : '') : '持平'
+                      }}</b
+                    ><span v-else>暂无对比</span></span
+                  >
+                  <Trend
+                    v-if="item.history.every((v) => v != null)"
+                    :id="item.color"
+                    :data="item.history as number[]"
+                  />
+                </button>
+              </section>
+            </template>
+            <div v-else class="page-title">
+              <h1>{{ page }}</h1>
               <button
-                v-if="!templates"
-                class="icon more"
-                :aria-label="app.name + ' 更多操作'"
-                title="更多操作"
-                @click="showActions(app)"
+                class="btn primary"
+                v-if="['我的应用', '智能体', '工作流'].includes(page)"
+                @click="create()"
               >
-                <Star v-if="isStar(app)" class="star" /><Ellipsis v-else />
+                <Plus />新建应用
               </button>
-            </article>
-          </div>
-          <div class="empty panel" v-if="!listing.length">
-            <Star />
-            <p>还没有收藏的应用</p>
-            <button class="btn secondary" @click="go('我的应用')">浏览我的应用</button>
-          </div>
-        </section>
-        <section v-if="home || page === '运行记录'" class="panel record">
-          <div class="section-title">
-            <h2>{{ home ? '最近运行' : '全部记录' }}</h2>
-            <label class="filter"
-              ><SlidersHorizontal :size="14" /><select aria-label="按运行状态筛选" v-model="state">
-                <option>全部状态</option>
-                <option>成功</option>
-                <option>失败</option></select
-              ><ChevronDown :size="14"
-            /></label>
-            <button v-if="home" class="link" @click="go('运行记录')">查看全部<ChevronRight /></button>
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th>应用名称</th>
-                <th>触发方式</th>
-                <th>运行状态</th>
-                <th>耗时</th>
-                <th>Token 消耗</th>
-                <th>运行时间</th>
-                <th aria-label="查看"></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="r in filteredRuns.slice(0, home ? 4 : undefined)"
-                :key="r.app.id"
-                @click="detail(r)"
-              >
-                <td>
-                  <button class="row-name">
-                    <span class="badge" :class="r.app.color"
-                      ><component :is="symbols[r.app.icon]" /></span
-                    >{{ r.app.name }}
+              <button v-else-if="page === '知识库'" class="btn primary" @click="editDoc()">
+                <Plus />添加资料</button
+              ><button v-else class="link" @click="go('工作台')">返回工作台<ArrowRight /></button>
+            </div>
+
+            <section v-if="page === '知识库'">
+              <label class="docquery"
+                >搜索标题、关键词或原文<input v-model="docSearch" placeholder="例如 退货"
+              /></label>
+              <div class="docs">
+                <article v-for="d in docs" :key="d.id" class="panel">
+                  <FileText />
+                  <h2>{{ d.title }}</h2>
+                  <span class="citation">{{ d.keywords }}</span>
+                  <p class="clamp">{{ d.body }}</p>
+                  <button class="link" @click="editDoc(d)">查看和编辑<ChevronRight /></button>
+                </article>
+              </div>
+              <div v-if="!docs.length" class="empty panel">
+                没有找到资料，可添加文本条目或导入 TXT、Markdown。
+              </div>
+            </section>
+            <section v-else-if="page !== '运行记录'" class="recent">
+              <div v-if="home" class="section-title">
+                <h2>最近使用</h2>
+                <button class="link" @click="go('我的应用')">全部应用<ChevronRight /></button>
+              </div>
+              <div v-if="page === '我的应用' && leftovers.length" class="panel warning">
+                原型草稿
+                <button v-for="d in leftovers" class="link" :key="d.id" @click="create(d, true)">
+                  导入「{{ d.name }}」
+                </button>
+              </div>
+              <div class="grid">
+                <article v-for="app in listing" :key="app.id" class="panel tile">
+                  <button class="app-link" @click="templates ? create(app) : view(app)">
+                    <span class="badge" :class="app.color"><component :is="symbols[app.icon]" /></span>
+                    <strong>{{ app.name }}</strong>
+                    <span class="description">{{ app.summary }}</span>
+                    <span class="meta"
+                      ><span>{{ app.kind }}</span>
+                      <template v-if="!templates"
+                        ><i></i
+                        >{{ app.version ? '已发布 v' + app.version : stamp(app.updated) }}</template
+                      >
+                      <template v-else>使用模板 <ArrowRight :size="14" /></template>
+                    </span>
                   </button>
-                </td>
-                <td>{{ r.source }}</td>
-                <td>
-                  <span class="state" :class="{ failed: r.error }"><i></i>{{ r.state }}</span>
-                </td>
-                <td>{{ r.cost }}</td>
-                <td>{{ r.tokens }}</td>
-                <td>{{ r.time }}</td>
-                <td><ChevronRight :size="16" /></td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
+                  <button
+                    v-if="!templates"
+                    class="icon more"
+                    :aria-label="app.name + ' 更多操作'"
+                    title="更多操作"
+                    @click="showActions(app)"
+                  >
+                    <Star v-if="app.favorite" class="star" /><Ellipsis v-else />
+                  </button>
+                </article>
+              </div>
+              <div class="empty panel" v-if="!listing.length">
+                <Star />
+                <p>还没有收藏的应用</p>
+                <button class="btn secondary" @click="go('我的应用')">浏览我的应用</button>
+              </div>
+            </section>
+            <section v-if="home || page === '运行记录'" class="panel record">
+              <div class="section-title">
+                <h2>{{ home ? '最近运行' : '全部记录' }}</h2>
+                <label class="filter"
+                  ><SlidersHorizontal :size="14" /><select aria-label="按运行状态筛选" v-model="state">
+                    <option>全部状态</option>
+                    <option>成功</option>
+                    <option>失败</option></select
+                  ><ChevronDown :size="14"
+                /></label>
+                <button v-if="home" class="link" @click="go('运行记录')">
+                  查看全部<ChevronRight />
+                </button>
+              </div>
+              <p class="empty" v-if="!filteredRuns.length">
+                {{
+                  state === '全部状态' ? '还没有运行记录，打开应用试一下。' : '没有符合此状态的记录。'
+                }}
+              </p>
+              <table v-else>
+                <thead>
+                  <tr>
+                    <th>应用名称</th>
+                    <th>运行版本</th>
+                    <th>运行状态</th>
+                    <th>耗时</th>
+                    <th>Token 消耗</th>
+                    <th>运行时间</th>
+                    <th aria-label="查看"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="r in filteredRuns.slice(0, home ? 4 : undefined)"
+                    :key="r.id"
+                    @click="detail(r)"
+                  >
+                    <td>
+                      <button class="row-name">
+                        <span class="badge" :class="r.app.color"
+                          ><component :is="symbols[r.app.icon]" /></span
+                        >{{ r.app.name }}
+                      </button>
+                    </td>
+                    <td>{{ r.version ? 'v' + r.version : '草稿' }}</td>
+                    <td>
+                      <span class="state" :class="{ failed: r.error }"><i></i>{{ r.state }}</span>
+                    </td>
+                    <td>{{ r.elapsedMs }} ms</td>
+                    <td>{{ r.answer.tokens ?? '—' }}</td>
+                    <td>{{ stamp(r.started) }}</td>
+                    <td><ChevronRight :size="16" /></td>
+                  </tr>
+                </tbody>
+              </table>
+            </section> </template
+        ></template>
       </main>
     </div>
   </div>
@@ -544,12 +650,14 @@ function settings() {
     class="modal"
     aria-labelledby="modal-title"
     @click.self="close"
-    @cancel="overlay = ''"
+    @cancel.prevent="close"
   >
     <div class="inside">
       <div class="dialog-title">
         <h2 id="modal-title">{{ overlay }}</h2>
-        <button class="icon" title="关闭" aria-label="关闭" @click="close"><X /></button>
+        <button class="icon" title="关闭" aria-label="关闭" :disabled="busy" @click="close">
+          <X />
+        </button>
       </div>
       <template v-if="overlay === '搜索'">
         <input v-model="query" placeholder="按名称、类型或描述查找" aria-label="搜索应用" />
@@ -580,7 +688,7 @@ function settings() {
             maxlength="32"
             @input="inputError = ''"
         /></label>
-        <small class="error" role="alert" v-if="inputError">{{ inputError }}</small>
+
         <label
           >描述（可选）<textarea
             v-model="summary"
@@ -589,91 +697,127 @@ function settings() {
             maxlength="120"
           ></textarea>
         </label>
-        <p>草稿只保存在当前浏览器中。</p>
+        <p>草稿将保存到工作空间，可继续配置并试运行。</p>
         <div class="actions">
           <button type="button" class="btn secondary" @click="close">取消</button
-          ><button class="btn primary">创建草稿</button>
+          ><button class="btn primary" :disabled="busy">创建草稿</button>
         </div>
       </form>
-      <template v-if="overlay === '应用操作' || overlay === '应用详情'">
+
+      <template v-if="overlay === '应用操作' && selected">
         <div class="selected">
           <span class="badge" :class="selected.color"><component :is="symbols[selected.icon]" /></span
           ><b>{{ selected.name }}</b>
         </div>
-        <template v-if="overlay === '应用详情'">
-          <p>{{ selected.summary }}</p>
-          <ol class="steps">
-            <li v-for="step in selected.steps" :key="step">{{ step }}</li>
-          </ol>
-          <button class="btn primary" @click="create(selected)">复制为新应用</button>
-        </template>
-        <div v-else class="options">
-          <button @click="view(selected)"><BookOpen />查看详情</button>
-          <button @click="star(selected)">
-            <Star />{{ isStar(selected) ? '取消收藏' : '加入收藏' }}
+        <div class="options">
+          <button @click="view(selected)"><Bot />打开应用</button>
+          <button
+            :disabled="busy"
+            @click="mutate('/apps/' + selected.id + '/favorite', 'PUT', !selected.favorite)"
+          >
+            <Star />{{ selected.favorite ? '取消收藏' : '加入收藏' }}
           </button>
           <button @click="create(selected)"><Plus />复制为新应用</button>
+        </div></template
+      >
+      <template v-if="overlay === '运行详情' && selectedRun">
+        <h2>{{ appFor(selectedRun).name }}</h2>
+        <p class="prose">输入 · {{ selectedRun.message }}</p>
+        <div class="prose" :class="{ error: selectedRun.error }">
+          {{ selectedRun.error || selectedRun.answer.reply }}
         </div>
-      </template>
-      <template v-if="overlay === '运行详情'">
-        <div class="selected">
-          <span class="badge" :class="selectedRun.app.color"
-            ><component :is="symbols[selectedRun.app.icon]" /></span
-          ><b>{{ selectedRun.app.name }}</b
-          ><span class="state" :class="{ failed: selectedRun.error }">{{ selectedRun.state }}</span>
-        </div>
-        <p>
-          {{ selectedRun.source }} · {{ selectedRun.time }} · 耗时 {{ selectedRun.cost }} ·
-          {{ selectedRun.tokens }} Token
-        </p>
-        <ol class="steps">
-          <li v-for="(step, i) in selectedRun.app.steps" :key="step">
-            {{ step
-            }}<span :class="{ error: selectedRun.error && !i }">{{
-              selectedRun.error ? (i ? '未执行' : '失败') : '已完成'
-            }}</span>
-          </li>
-        </ol>
-        <p v-if="selectedRun.error" class="error">{{ selectedRun.error }}</p>
-        <button class="btn secondary" @click="view(selectedRun.app)">查看应用</button>
+        <RunInfo :run="selectedRun" />
+        <button class="btn primary" @click="view(appFor(selectedRun), selectedRun)">
+          {{ selectedRun.error ? '带入原输入重试' : '继续会话' }}
+        </button>
       </template>
       <template v-if="overlay === '数据概览'">
-        <div class="selected">
-          <Activity /><b>{{ stats[statIndex].label }}</b
-          ><b>{{ stats[statIndex].metric }}{{ stats[statIndex].unit }}</b>
-        </div>
-        <p>最近 7 天的演示趋势</p>
+        <b>{{ stats[statIndex].label }} · 最近 7 天</b>
         <div class="breakdown" v-for="(v, i) in stats[statIndex].history" :key="i">
           <span>{{ i === 6 ? '今天' : 6 - i + ' 天前' }}</span
-          ><meter min="0" :max="Math.max(...stats[statIndex].history)" :value="v"></meter
-          ><b>{{ v }}{{ stats[statIndex].unit }}</b>
+          ><meter
+            min="0"
+            :max="Math.max(1, ...stats[statIndex].history.map((x) => x ?? 0))"
+            :value="v ?? 0"
+          ></meter
+          ><b>{{ v == null ? '—' : v + (statIndex === 2 ? '%' : '') }}</b>
         </div>
+        <p>按本机日期统计。没有运行或缺少用量时，相应比率或用量显示为「—」。</p>
       </template>
       <template v-if="overlay === '通知'">
-        <div class="selected"><CircleX class="error" /><b>销售数据分析运行失败</b></div>
-        <p>{{ runs[2].error }}</p>
-        <button class="btn primary" @click="detail(runs[2])">查看运行详情</button>
-      </template>
-      <template v-if="overlay === '用量详情'">
-        <p>个人工作空间 · 本月演示额度</p>
-        <h2>已用 3.68M / 10M Token</h2>
-        <meter min="0" max="10" value="3.68" aria-label="本月已用 36.8%"></meter>
-        <p>本月还可使用 6.32M Token。预览中的数据不会产生费用。</p>
-      </template>
-      <form v-if="overlay === '空间设置'" @submit.prevent="settings">
-        <label>显示名称<input v-model="editedName" maxlength="16" @input="inputError = ''" /></label>
-        <small class="error" role="alert" v-if="inputError">{{ inputError }}</small>
-        <p>当前是个人演示空间。名称、收藏和应用草稿保存在本地。</p>
-        <button class="btn primary"><Check />保存修改</button>
-      </form>
-      <template v-if="overlay === '使用帮助'">
-        <p>这是 FlowMind 工作台原型。运行记录和用量均为示例，未连接真实模型。</p>
         <div class="options">
-          <button @click="show('搜索')"><Search />搜索应用（Ctrl K）</button>
-          <button @click="go('模板中心')"><LayoutTemplate />从模板创建草稿</button>
-          <button @click="showFailures"><History />查看失败记录</button>
+          <button v-for="r in unread" :key="r.id" @click="detail(r)">
+            {{ appFor(r).name }} 运行失败 · {{ stamp(r.started) }}<ChevronRight />
+          </button>
         </div>
-      </template>
+        <button
+          v-if="unread.length"
+          :disabled="busy"
+          class="btn secondary"
+          @click="mutate('/notifications/read', 'PUT')"
+        >
+          全部标为已读
+        </button>
+        <p v-else>暂无未读异常。</p></template
+      >
+      <template v-if="overlay === '用量详情'"
+        ><h2>本月 {{ usage(month) ?? '未返回' }} Token</h2>
+        <p>
+          共运行 {{ month.length }} 次。本地规则和直接引用知识库不消耗模型
+          Token。模型未返回用量时不估算。
+        </p></template
+      >
+      <form
+        v-if="overlay === '空间设置'"
+        @submit.prevent="mutate('/profile', 'PUT', { name: editedName })"
+      >
+        <label>显示名称<input v-model="editedName" maxlength="16" required /></label>
+        <p>名称、收藏、应用与运行记录保存在本机工作空间。</p>
+        <button class="btn primary" :disabled="busy">保存修改</button>
+      </form>
+      <form
+        v-if="overlay === '知识条目'"
+        @submit.prevent="mutate(doc.id ? '/docs/' + doc.id : '/docs', doc.id ? 'PUT' : 'POST', doc)"
+      >
+        <label>导入文本（可选）<input type="file" accept=".txt,.md" @change="upload" /></label>
+        <label>标题<input v-model="doc.title" maxlength="64" required /></label>
+        <label
+          >关键词（用空格或逗号分隔）<input v-model="doc.keywords" maxlength="256" required
+        /></label>
+        <label
+          >正文 · {{ doc.body.length }} / 4000<textarea
+            v-model="doc.body"
+            rows="6"
+            maxlength="4000"
+            required
+          />
+        </label>
+        <p>保存后，知识库问答节点按关键词检索此条目。</p>
+        <div class="actions">
+          <button v-if="doc.id" class="btn secondary" type="button" @click="show('确认删除')">
+            删除条目</button
+          ><button :disabled="busy" class="btn primary">保存资料</button>
+        </div>
+      </form>
+      <template v-if="overlay === '确认删除'"
+        ><p>确认删除「{{ doc.title }}」？新问答将无法检索此条目，历史回答仍会保留。</p>
+        <div class="actions">
+          <button class="btn secondary" @click="show('知识条目')">取消</button
+          ><button class="btn primary" :disabled="busy" @click="mutate('/docs/' + doc.id, 'DELETE')">
+            确认删除
+          </button>
+        </div></template
+      >
+      <template v-if="overlay === '使用帮助'"
+        ><p>
+          打开应用即可试运行。知识库问答默认直接引用条款，模型生成和翻译需要在 Python 服务配置模型。
+        </p>
+        <p>
+          按 Ctrl / Command + K
+          搜索应用。工作流草稿保存后可发布独立版本。运行记录中的失败项可以带入原输入，确认后重新运行完整流程。
+        </p></template
+      >
+      <p class="error" role="alert" v-if="inputError">{{ inputError }}</p>
     </div>
   </dialog>
   <div class="toast" role="status">

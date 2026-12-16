@@ -8,7 +8,6 @@ import {
   Mail,
   Workflow,
 } from 'lucide-vue-next'
-
 export const symbols = {
   Headset,
   Feather,
@@ -19,123 +18,113 @@ export const symbols = {
   Bot,
   Workflow,
 }
-export type Kind = '智能体' | '工作流'
+export const types = {
+  support: '知识库问答',
+  format: '文本模板',
+  stats: '数字统计',
+  generate: '模型生成',
+  classify: '邮件分类',
+}
+export type Task = keyof typeof types
+export type FlowNode = { id: string; type: Task; config: string; after: string[]; x: number; y: number }
 export type Entry = {
   id: string
   name: string
-  kind: Kind
+  kind: '智能体' | '工作流'
   icon: keyof typeof symbols
   color: string
   summary: string
-  steps: string[]
-  edited: string
+  nodes: FlowNode[]
+  favorite: boolean
+  version: number
+  created: number
+  updated: number
+}
+export type Doc = { id: string; title: string; body: string; keywords: string }
+export type Run = {
+  id: string
+  appId: string
+  threadId: string
+  message: string
+  version: number
+  started: number
+  elapsedMs: number
+  error: string | null
+  answer: {
+    reply: string
+    source: string
+    mode: 'local' | 'demo' | 'model'
+    tokens: number | null
+    steps: { name: string; detail: string; elapsedMs: number }[]
+  }
+}
+export type Workspace = {
+  apps: Entry[]
+  templates: Entry[]
+  docs: Doc[]
+  runs: Run[]
+  name: string
+  readUntil: number
+}
+export const mode = { demo: '本地条款', local: '本地执行', model: '模型回答' }
+export function newNode(type: Task, i = 0): FlowNode {
+  return {
+    id: crypto.randomUUID(),
+    type,
+    x: 40 + (i % 3) * 210,
+    y: 60 + Math.floor(i / 3) * 125,
+    after: [],
+    config: {
+      format: '{{input}}',
+      generate: '请总结以下内容',
+      classify: '紧急 投诉 退款',
+      support: '',
+      stats: '',
+    }[type],
+  }
 }
 
-export const examples: Entry[] = [
-  {
-    id: 'support',
-    name: '智能客服助手',
-    kind: '智能体',
-    icon: 'Headset',
-    color: 'green',
-    summary: '结合企业知识库，自动解答客户咨询',
-    steps: ['识别问题', '检索知识库', '生成答复'],
-    edited: '5 分钟前',
-  },
-  {
-    id: 'copy',
-    name: '多平台文案生成',
-    kind: '工作流',
-    icon: 'Feather',
-    color: 'purple',
-    summary: '为不同社交平台批量生成营销文案',
-    steps: ['提取商品卖点', '生成多平台文案', '内容审核'],
-    edited: '28 分钟前',
-  },
-  {
-    id: 'sales',
-    name: '销售数据分析',
-    kind: '工作流',
-    icon: 'ChartColumnIncreasing',
-    color: 'blue',
-    summary: '分析销售数据，生成可视化经营报告',
-    steps: ['读取销售数据', '汇总指标', '生成报告'],
-    edited: '1 小时前',
-  },
-  {
-    id: 'report',
-    name: '自动周报生成',
-    kind: '工作流',
-    icon: 'FileText',
-    color: 'orange',
-    summary: '汇总本周工单和项目进展，整理成周报',
-    steps: ['读取工单', '提取关键进展', '生成周报'],
-    edited: '3 小时前',
-  },
-  {
-    id: 'mail',
-    name: '邮件分类助手',
-    kind: '智能体',
-    icon: 'Mail',
-    color: 'blue',
-    summary: '识别邮件主题，标记优先级',
-    steps: ['读取邮件', '分类', '标记优先级'],
-    edited: '昨天',
-  },
-  {
-    id: 'translate',
-    name: '多语言翻译',
-    kind: '智能体',
-    icon: 'Languages',
-    color: 'purple',
-    summary: '按专业术语表翻译产品说明',
-    steps: ['识别语种', '检索术语', '翻译文档'],
-    edited: '昨天',
-  },
-]
+export function stamp(time: number) {
+  return new Date(time).toLocaleString('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+}
 
-export const runs = [
-  { app: examples[0], source: 'API 调用', state: '成功', cost: '1.28 s', tokens: '1,248', time: '刚刚' },
-  {
-    app: examples[1],
-    source: '手动触发',
-    state: '成功',
-    cost: '3.65 s',
-    tokens: '2,560',
-    time: '3 分钟前',
-  },
-  {
-    app: examples[2],
-    source: '定时触发',
-    state: '失败',
-    cost: '0.82 s',
-    tokens: '0',
-    time: '12 分钟前',
-    error: '示例数据源连接超时。请先检查销售数据连接，再重新运行。',
-  },
-  {
-    app: examples[3],
-    source: '定时触发',
-    state: '成功',
-    cost: '5.43 s',
-    tokens: '3,446',
-    time: '26 分钟前',
-  },
-  {
-    app: examples[4],
-    source: 'API 调用',
-    state: '成功',
-    cost: '1.03 s',
-    tokens: '962',
-    time: '42 分钟前',
-  },
-  {
-    app: examples[5],
-    source: '手动触发',
-    state: '成功',
-    cost: '2.05 s',
-    tokens: '1,562',
-    time: '1 小时前',
-  },
-]
-export type Run = (typeof runs)[number]
+export async function api<T = void>(path: string, method = 'GET', data?: unknown): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch('/api' + path, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(path === '/runs' ? 370000 : 15000),
+    })
+  } catch {
+    throw new Error('无法连接工作台，请检查服务后重试')
+  }
+  const text = await res.text()
+  let result
+  try {
+    result = text ? JSON.parse(text) : null
+  } catch {
+    throw new Error('工作台服务不可用，请检查 Java 服务后重试')
+  }
+  if (!res.ok) throw new Error(result?.error || '请求失败，请检查 Java 服务后重试')
+  return result
+}
+export function readLegacy(): Entry[] {
+  try {
+    const old = JSON.parse(localStorage.getItem('flowmind.preview.v1') || '{}')
+    return Array.isArray(old.apps)
+      ? old.apps.filter(
+          (a: Entry) => a && typeof a.name === 'string' && ['工作流', '智能体'].includes(a.kind),
+        )
+      : []
+  } catch {
+    return []
+  }
+}
