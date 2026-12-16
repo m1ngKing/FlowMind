@@ -1,0 +1,11 @@
+.local/
+.venv/
+target/
+node_modules/
+dist/
+__pycache__/
+.env*
+!.env.example
+*.log
+.idea/
+.vscode/
