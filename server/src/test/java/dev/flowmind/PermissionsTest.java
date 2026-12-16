@@ -62,6 +62,25 @@ class PermissionsTest {
         mvc.perform(post("/api/apps/support/publish").cookie(owner().cookie())).andExpect(status().isForbidden());
     }
 
+    @Test void ordersArePrivateEvenInsideTheSameOrganization() throws Exception {
+        var buyer=owner();
+        var other=owner();
+        var mail=uuid()+"@example.org";
+        var viewer=register(mail,invite(buyer,mail,"VIEWER"));
+        var result=mvc.perform(post("/api/orders/examples").cookie(buyer.cookie).with(csrf()))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        String number=json.readTree(result.getContentAsByteArray()).get(0).get("number").asText();
+        String path="/api/orders/"+number;
+        mvc.perform(get(path+"/shipment").cookie(buyer.cookie)).andExpect(status().isOk());
+        for(var member:java.util.List.of(other,viewer)) {
+            mvc.perform(get(path).cookie(member.cookie)).andExpect(status().isNotFound());
+            mvc.perform(get(path+"/shipment").cookie(member.cookie)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/orders").cookie(member.cookie)).andExpect(jsonPath("$").isEmpty());
+        }
+        mvc.perform(body(post("/api/tickets/"+uuid()+"/confirm").cookie(viewer.cookie),
+            Map.of("confirmed",true,"reason","测试"))).andExpect(status().isForbidden());
+    }
+
     @Test void organizationsCanUseSameAppIdsWithoutSharingChanges() throws Exception {
         var first=owner();
         var second=owner();

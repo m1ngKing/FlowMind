@@ -53,3 +53,4 @@ numpy==2.5.5
 onnxruntime==1.32.0
 pypdf==7.4.0
 tokenizers==0.22.2
+mcp==1.30.0

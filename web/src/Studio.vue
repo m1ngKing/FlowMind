@@ -1,16 +1,44 @@
 <script setup lang="ts">
 import { ref, computed, defineAsyncComponent, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ChevronRight, Plus, Send, Square, Settings2, MessagesSquare } from 'lucide-vue-next'
-import { api, stamp, symbols, type Entry, type Run } from './demo'
+import { api, stamp, symbols, type Entry, type Run, type Ticket } from './demo'
 import { streamRun } from './stream'
 import { editable } from './session'
 import RunInfo from './RunInfo.vue'
+import OrderPicker from './OrderPicker.vue'
+import TicketCard from './TicketCard.vue'
 const Editor = defineAsyncComponent(() => import('./Editor.vue'))
 const props = defineProps<{ entry: Entry; runs: Run[]; jump?: Run }>()
 const emit = defineEmits<{ refresh: []; back: []; notice: [message: string] }>()
 const editing = ref(false),
   published = ref(!!props.jump?.version)
 const modelLabel = ref('')
+const service = computed(
+  () =>
+    props.entry.id === 'support' &&
+    (published.value || (props.entry.nodes.length === 1 && props.entry.nodes[0].type === 'support')),
+)
+const tickets = ref<Ticket[]>([])
+const ticketError = ref(false)
+const loadingTickets = ref(true)
+async function loadTickets() {
+  loadingTickets.value = true
+  try {
+    tickets.value = await api<Ticket[]>('/tickets')
+    ticketError.value = false
+  } catch {
+    ticketError.value = true
+  } finally {
+    loadingTickets.value = false
+  }
+}
+onMounted(() => {
+  if (props.entry.id === 'support') void loadTickets()
+})
+function acceptTicket(ticket: Ticket) {
+  tickets.value = [ticket, ...tickets.value.filter((t) => t.number !== ticket.number)]
+  bottom()
+}
 onMounted(async () => {
   const labels = {
     loopback: '本机接口',
@@ -48,18 +76,19 @@ const sessions = computed(() => {
   for (const run of props.runs) first.set(run.threadId, run)
   return Array.from(first.values())
 })
-const examples = computed(
-  () =>
-    ({
-      support: ['收到商品后多久可以退货？', '什么时候发货？', '发票怎么开？'],
-      stats: ['120, 350, 80, 245'],
-      format: ['轻量通勤包，防泼水，可放 14 英寸电脑'],
-      generate:
-        props.entry.id === 'chat'
-          ? ['用一个例子解释什么是工作流', '帮我写一封会议邀请', '给我三条学习 Java 的建议']
-          : ['明天下午开会'],
-      classify: ['紧急：系统故障，请协助处理'],
-    })[props.entry.nodes[0].type],
+const examples = computed(() =>
+  service.value
+    ? ['查物流', '申请售后需要哪些材料？', '收到商品后多久可以退货？']
+    : {
+        support: ['收到商品后多久可以退货？', '什么时候发货？', '发票怎么开？'],
+        stats: ['120, 350, 80, 245'],
+        format: ['轻量通勤包，防泼水，可放 14 英寸电脑'],
+        generate:
+          props.entry.id === 'chat'
+            ? ['用一个例子解释什么是工作流', '帮我写一封会议邀请', '给我三条学习 Java 的建议']
+            : ['明天下午开会'],
+        classify: ['紧急：系统故障，请协助处理'],
+      }[props.entry.nodes[0].type],
 )
 const composer = ref<HTMLTextAreaElement>()
 async function fillDraft(text: string) {
@@ -182,7 +211,15 @@ function saved(message: string) {
       </div>
       <div class="chat">
         <div class="chat-tools">
-          <span>{{ entry.kind }} · {{ published ? '已发布版本' : '草稿试运行' }}</span>
+          <OrderPicker
+            v-if="service"
+            :tickets="tickets"
+            :disabled="!!pending"
+            :waiting="!!messages.at(-1)?.answer.action && !messages.at(-1)?.answer.action?.number"
+            @draft="fillDraft"
+            @refresh="loadTickets"
+          />
+          <span v-else>{{ entry.kind }} · {{ published ? '已发布版本' : '草稿试运行' }}</span>
           <span
             class="model-label"
             v-if="!published && entry.nodes.some((n) => n.type === 'support' || n.type === 'generate')"
@@ -193,6 +230,9 @@ function saved(message: string) {
             <option :value="true">发布版 v{{ entry.version }}</option>
           </select>
         </div>
+        <p v-if="ticketError" role="alert" class="error">
+          工单状态暂不可用。<button class="link" @click="loadTickets">重试</button>
+        </p>
         <div class="messages" ref="scroll" aria-live="polite">
           <div class="welcome" v-if="!messages.length && !pending">
             <div class="flight" :class="entry.color">
@@ -223,7 +263,13 @@ function saved(message: string) {
               <span class="badge"><component :is="symbols[entry.icon]" /></span>
             </div>
             <h2>{{ entry.name }}</h2>
-            <p>{{ entry.summary || '输入内容，试运行你的应用。' }}</p>
+            <p>
+              {{
+                service
+                  ? '查政策、跟踪示例订单，或确认后创建本地售后工单。'
+                  : entry.summary || '输入内容，试运行你的应用。'
+              }}
+            </p>
             <div v-if="!published" class="suggestions">
               <button v-for="sample in examples" :key="sample" @click="fillDraft(sample)">
                 {{ sample }}
@@ -238,6 +284,23 @@ function saved(message: string) {
                 {{ r.error || r.answer.reply }}
               </div>
               <RunInfo :run="r" />
+              <TicketCard
+                v-if="r.answer.action?.tool === 'prepare_ticket' && r.answer.action.number"
+                :run-id="r.id"
+                :action="r.answer.action"
+                :ticket="tickets.find((t) => t.orderNumber === r.answer.action?.number)"
+                :latest="messages.at(-1)?.id === r.id"
+                :disabled="!!pending || ticketError || loadingTickets"
+                @created="acceptTicket"
+              />
+              <button
+                v-else-if="r.answer.action?.number && messages.at(-1)?.id === r.id && editable"
+                class="link"
+                :disabled="!!pending"
+                @click="fillDraft('为 ' + r.answer.action.number + ' 申请售后')"
+              >
+                为这笔订单申请售后 <ChevronRight />
+              </button>
               <button class="link" v-if="r.error" :disabled="!!pending" @click="fillDraft(r.message)">
                 重新填入原输入
               </button>

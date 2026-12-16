@@ -50,6 +50,18 @@ class WorkspaceTest {
     @DynamicPropertySource
     static void stub(DynamicPropertyRegistry props) throws IOException {
         ai = HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        ai.createContext("/agent/plan", exchange -> {
+            try(exchange) {
+                var input=json.readTree(exchange.getRequestBody());
+                String text=input.path("message").asText();
+                String tool=text.contains("物流")?"track_shipment":text.contains("售后")?"prepare_ticket":
+                    text.startsWith("FM")?input.path("previous").asText():"knowledge";
+                var bytes=json.writeValueAsBytes(Map.of("tool",tool,"method","test","tokens",0));
+                exchange.getResponseHeaders().set("Content-Type","application/json");
+                exchange.sendResponseHeaders(200,bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
+        });
         ai.createContext("/support", exchange -> {
             try (exchange) {
                 var input = json.readTree(exchange.getRequestBody());
@@ -137,6 +149,35 @@ class WorkspaceTest {
         var cycle = new Node("a","stats","",List.of("b"),0,0);
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
             ()->Engine.order(List.of(b,cycle)));
+    }
+
+    @Test void missingNumberFollowUpAndExplicitIdempotentTicket() throws Exception {
+        var data=mvc.perform(post("/api/orders/examples").with(authentication(owner)).with(csrf()))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        String number=json.readTree(data.getContentAsByteArray()).get(0).get("number").asText();
+        var thread=UUID.randomUUID();
+        assertTrue(ask("查物流",thread,200).answer().reply().contains("订单号"));
+        var shipment=ask(number,thread,200);
+        assertTrue(shipment.answer().reply().contains("模拟运单号"));
+        assertEquals("",ask("申请售后",UUID.randomUUID(),200).answer().action().number());
+        var draft=ask("申请售后",thread,200);
+        assertEquals(number,draft.answer().action().number());
+        var otherThread=UUID.randomUUID();
+        var expired=ask("申请售后 "+number,otherThread,200);
+        ask("换个问题",otherThread,200);
+        var path="/api/tickets/"+draft.id()+"/confirm";
+        var payload=json.writeValueAsBytes(Map.of("confirmed",true,"reason","缺少配件"));
+        mvc.perform(post("/api/tickets/"+expired.id()+"/confirm").with(authentication(owner)).with(csrf())
+            .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isBadRequest());
+        for(String url:List.of(path,"/api/tickets/"+shipment.id()+"/confirm"))
+            mvc.perform(post(url).with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(url.equals(path)?"{}":new String(payload,java.nio.charset.StandardCharsets.UTF_8)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/tickets").with(authentication(owner))).andExpect(jsonPath("$").isEmpty());
+        for(int i=0;i<2;i++)
+            mvc.perform(post(path).with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(payload)).andExpect(status().isOk()).andExpect(jsonPath("$.orderNumber").value(number));
+        mvc.perform(get("/api/tickets").with(authentication(owner))).andExpect(jsonPath("$.length()").value(1));
     }
 
     @Test void publishedGraphSurvivesDraftChanges() throws Exception {

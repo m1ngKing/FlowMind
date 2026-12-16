@@ -12,7 +12,11 @@ final class Domain {
     record Doc(String id, String title, String keywords, String body) {}
     record Step(String name, String detail, long elapsedMs) {}
     record Evidence(String filename,int part,int page,int start,int end,String body,double score) {}
-    record Answer(String reply, String source, String mode, List<Step> steps, Integer tokens, List<Evidence> evidence) {
+    record Action(String tool,String number,String product,String reason) {}
+    record Answer(String reply, String source, String mode, List<Step> steps, Integer tokens, List<Evidence> evidence, Action action) {
+        Answer(String reply,String source,String mode,List<Step> steps,Integer tokens,List<Evidence> evidence) {
+            this(reply,source,mode,steps,tokens,evidence,null);
+        }
         Answer(String reply,String source,String mode,List<Step> steps,Integer tokens) {
             this(reply,source,mode,steps,tokens,List.of());
         }

@@ -44,6 +44,8 @@ export type Entry = {
 export type Doc = { id: string; title: string; body: string; keywords: string }
 export type Part = { part: number; page: number; start: number; end: number; body: string }
 export type Evidence = Part & { filename: string; score: number }
+export type ServiceAction = { tool: string; number: string; product: string; reason: string }
+export type Ticket = { number: string; orderNumber: string; reason: string; created: number }
 export type Run = {
   id: string
   appId: string
@@ -57,7 +59,8 @@ export type Run = {
     reply: string
     source: string
     evidence?: Evidence[] | null
-    mode: 'local' | 'demo' | 'model'
+    action?: ServiceAction | null
+    mode: 'local' | 'demo' | 'model' | 'agent'
     tokens: number | null
     steps: { name: string; detail: string; elapsedMs: number }[]
   }
@@ -70,7 +73,7 @@ export type Workspace = {
   name: string
   readUntil: number
 }
-export const mode = { demo: '本地条款', local: '本地执行', model: '模型回答' }
+export const mode = { demo: '本地条款', local: '本地执行', model: '模型回答', agent: '客服 Agent' }
 export function newNode(type: Task, i = 0): FlowNode {
   return {
     id: crypto.randomUUID(),

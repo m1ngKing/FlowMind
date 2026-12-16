@@ -23,7 +23,10 @@ class Engine {
 
     private final Knowledge knowledge;
 
-    Engine(Workspace store, Knowledge knowledge, @Value("${ai.base-url}") String url) {
+    private final ServiceAgent agent;
+
+    Engine(Workspace store, Knowledge knowledge, ServiceAgent agent, @Value("${ai.base-url}") String url) {
+        this.agent = agent;
         this.store = store;
         this.knowledge = knowledge;
         this.ai = client(url);
@@ -135,6 +138,7 @@ class Engine {
         var outputs = new LinkedHashMap<String,String>();
         var steps = new ArrayList<Step>();
         var evidence = new LinkedHashSet<Evidence>();
+        Action action = null;
         var sources = new LinkedHashSet<String>();
         String mode = "local", error = null;
         Integer tokens = 0;
@@ -148,7 +152,11 @@ class Engine {
                 if (input.length()>8000) throw new IllegalArgumentException("节点输入过长，请精简内容");
                 // Only the single final output belongs in the chat. Keep intermediate nodes private.
                 boolean terminal = !parents.contains(n.id()) && parents.size() == nodes.size()-1;
-                var result = invoke(id, n, input, recent, terminal ? deltas : null);
+                boolean customerService = app.id().equals("support") && nodes.size()==1 && n.type().equals("support");
+                var result = customerService ? agent.answer(ai,id,input,recent,steps) : null;
+                if(result==null) result = invoke(id, n, input, recent, terminal ? deltas : null);
+                else name="客服 Agent";
+                action=result.action();
                 if (Thread.currentThread().isInterrupted()) throw new IllegalArgumentException("已停止");
                 if (result.tokens()==null) tokens = null;
                 else if (tokens!=null) tokens += result.tokens();
@@ -175,7 +183,7 @@ class Engine {
         }
         String reply = error!=null ? "" : outputs.entrySet().stream()
             .filter(e -> !parents.contains(e.getKey())).map(Map.Entry::getValue).collect(Collectors.joining("\n"));
-        var answer = new Answer(reply, String.join("、", sources), mode, steps, tokens,List.copyOf(evidence));
+        var answer = new Answer(reply, String.join("、", sources), mode, steps, tokens,List.copyOf(evidence),error==null?action:null);
         return new Run(id, app.id(), thread, start, System.currentTimeMillis()-start, message, answer,
             error, published ? app.version() : 0);
     }

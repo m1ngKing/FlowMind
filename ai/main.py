@@ -21,6 +21,7 @@ from pydantic import BaseModel, StringConstraints
 from typing import Annotated
 
 from knowledge import router as knowledge_router
+from agent import Inquiry, plan
 
 app = FastAPI(title="FlowMind AI")
 app.include_router(knowledge_router)
@@ -157,6 +158,16 @@ async def generate(state: State, client):
 
 
 active: dict[UUID, asyncio.Task] = {}
+
+
+@app.post("/agent/plan")
+async def agent_plan(inquiry: Inquiry):
+    active[inquiry.run_id] = asyncio.current_task()
+    try:
+        factory = make_model if model_info()["location"] == "loopback" else None
+        return await plan(inquiry, factory)
+    finally:
+        active.pop(inquiry.run_id, None)
 
 
 @app.delete("/support/{run_id}")
