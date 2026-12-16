@@ -16,6 +16,7 @@
 
 - [x] 创建 Git 仓库，划分 server、ai、web 目录
 - [x] 用 Java 21 和 Maven 打包 Spring Boot 服务
+- [x] 实现 [GET /api/health](docs/learning/01-health.md)，通过自动化测试和浏览器验证
 - [x] 搭建 FastAPI 和 LangGraph 客服流程，通过 4 项本地测试
 - [x] 安装 Vue 3、TypeScript 和 Vite 依赖
 - [x] 验证开发环境可打包 Java、运行 Python 单元测试并编译 Vue 示例模板
