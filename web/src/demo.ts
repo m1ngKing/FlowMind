@@ -42,6 +42,8 @@ export type Entry = {
   updated: number
 }
 export type Doc = { id: string; title: string; body: string; keywords: string }
+export type Part = { part: number; page: number; start: number; end: number; body: string }
+export type Evidence = Part & { filename: string; score: number }
 export type Run = {
   id: string
   appId: string
@@ -54,6 +56,7 @@ export type Run = {
   answer: {
     reply: string
     source: string
+    evidence?: Evidence[] | null
     mode: 'local' | 'demo' | 'model'
     tokens: number | null
     steps: { name: string; detail: string; elapsedMs: number }[]
@@ -100,9 +103,11 @@ export async function api<T = void>(path: string, method = 'GET', data?: unknown
   try {
     res = await fetch('/api' + path, {
       method,
-      headers: headers(),
-      body: JSON.stringify(data),
-      signal: AbortSignal.timeout(path === '/runs' ? 370000 : 15000),
+      headers: data instanceof FormData ? { 'X-XSRF-TOKEN': headers()['X-XSRF-TOKEN'] } : headers(),
+      body: data instanceof FormData ? data : JSON.stringify(data),
+      signal: AbortSignal.timeout(
+        path === '/runs' ? 370000 : path.startsWith('/knowledge/') ? 120000 : 15000,
+      ),
     })
   } catch {
     throw new Error('无法连接工作台，请检查服务后重试')

@@ -121,6 +121,9 @@ class SecurityConfig {
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.GET,"/api/health","/api/auth/session").permitAll()
                 .requestMatchers(HttpMethod.POST,"/api/auth/register","/api/auth/login","/api/auth/logout").permitAll()
+                .requestMatchers(HttpMethod.GET,"/api/knowledge/**").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/knowledge/search").authenticated()
+                .requestMatchers("/api/knowledge/**").hasAnyRole("OWNER","ADMIN","EDITOR")
                 .requestMatchers("/api/team/**").hasAnyRole("OWNER","ADMIN")
                 .requestMatchers(HttpMethod.POST,"/api/apps/*/publish").hasAnyRole("OWNER","ADMIN")
                 .requestMatchers(HttpMethod.PUT,"/api/apps/*/favorite").authenticated()

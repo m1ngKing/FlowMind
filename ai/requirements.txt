@@ -48,3 +48,8 @@ uvicorn==0.57.0
 websockets==17.4
 xxhash==4.1.0
 zstandard==0.26.0
+langchain-text-splitters==1.2.0
+numpy==2.5.5
+onnxruntime==1.32.0
+pypdf==7.4.0
+tokenizers==0.22.2

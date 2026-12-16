@@ -20,7 +20,10 @@ from langgraph.graph import START, END, StateGraph
 from pydantic import BaseModel, StringConstraints
 from typing import Annotated
 
+from knowledge import router as knowledge_router
+
 app = FastAPI(title="FlowMind AI")
+app.include_router(knowledge_router)
 POLICIES = [
     (("退货", "退款", "退换"), "退货政策 §1", "签收后 7 天内，商品及配件完好且未影响二次销售，可在订单详情中申请退货。"),
     (("发货", "物流", "快递"), "物流说明 §2", "现货商品通常在付款后 48 小时内发出，预售商品以商品页标注的时间为准。"),
@@ -38,6 +41,11 @@ class Document(BaseModel):
     body: str
 
 
+class Passage(BaseModel):
+    label: str
+    body: str
+
+
 class Turn(BaseModel):
     question: str
     reply: str
@@ -48,6 +56,7 @@ class Request(BaseModel):
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
     previous: str = ""
     docs: list[Document] | None = None
+    passages: list[Passage] = []
     instruction: str = ""
     history: list[Turn] = []
 
@@ -57,6 +66,7 @@ class State(TypedDict, total=False):
     message: str
     previous: str
     docs: list[Document] | None
+    passages: list[Passage]
     instruction: str
     history: list[Turn]
     streaming: bool
@@ -83,9 +93,14 @@ def lookup(state: State):
         hits = match(state["previous"])
         if hits:
             context = "结合上一轮，"
+    passages = state.get("passages", [])
+    detail = f"{context}关键词匹配到 {len(hits)} 条政策"
+    if passages:
+        detail += f"，向量检索命中 {len(passages)} 个片段"
+        hits = [(p.label, p.body) for p in passages] + hits[:1]
     return {"source": "、".join(name for name, _ in hits),
             "policy": "\n".join(text for _, text in hits),
-            "steps": [{"name": "检索知识库", "detail": f"{context}关键词匹配到 {len(hits)} 条政策",
+            "steps": [{"name": "检索知识库", "detail": detail,
                        "elapsedMs": int((perf_counter()-start)*1000)}]}
 
 

@@ -1,5 +1,5 @@
 param(
-    [string]$PgBin = 'E:\PostgreSQL\bin',
+    [string]$PgBin = 'E:\Projects\DevTools\FlowMindPg\bin',
     [string]$RedisBin = 'E:\Projects\DevTools\FlowMindRedis\Redis-8.12.2-Windows-x64-msys2'
 )
 $ErrorActionPreference = 'Stop'
@@ -56,6 +56,12 @@ if (!(Test-Path (Join-Path $private 'initialized'))) {
         New-Item -ItemType File -Path (Join-Path $private 'initialized') | Out-Null
     } finally { $env:PGPASSWORD = $original }
 }
+$original = $env:PGPASSWORD
+try {
+    $env:PGPASSWORD = (Get-Content -LiteralPath $admin -Raw).Trim()
+    & "$PgBin\psql.exe" -X -w -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 15432 -U fm_bootstrap -d flowmind -c 'CREATE EXTENSION IF NOT EXISTS vector'
+    if ($LASTEXITCODE) { throw 'Install pgvector for the selected PostgreSQL runtime first' }
+} finally { $env:PGPASSWORD = $original }
 $redisConf = Join-Path $private 'redis.conf'
 @('bind 127.0.0.1','port 16379','protected-mode yes','appendonly no','save ""',
   ('requirepass '+$settings['spring.data.redis.password'])) | Set-Content -Encoding ascii -LiteralPath $redisConf

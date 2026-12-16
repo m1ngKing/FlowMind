@@ -21,13 +21,20 @@ class Engine {
     private final RestClient ai;
     private final Workspace store;
 
-    Engine(Workspace store, @Value("${ai.base-url}") String url) {
+    private final Knowledge knowledge;
+
+    Engine(Workspace store, Knowledge knowledge, @Value("${ai.base-url}") String url) {
         this.store = store;
+        this.knowledge = knowledge;
+        this.ai = client(url);
+    }
+
+    static RestClient client(String url) {
         var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
             .version(HttpClient.Version.HTTP_1_1).build();
         var factory = new JdkClientHttpRequestFactory(client);
         factory.setReadTimeout(Duration.ofSeconds(110));
-        ai = RestClient.builder().baseUrl(url).requestFactory(factory).build();
+        return RestClient.builder().baseUrl(url).requestFactory(factory).build();
     }
 
     static void check(List<Node> nodes) {
@@ -99,13 +106,16 @@ class Engine {
             var history = recent.stream().map(run -> Map.of("question",run.message(),
                 "reply",run.answer().reply().codePoints().limit(1000)
                     .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString())).toList();
+            var matches = support ? knowledge.search(input) : List.<Evidence>of();
+            var passages = matches.stream().map(e -> Map.of("label",e.filename()+" · 第 "+e.page()+" 页 · 片段 "+e.part(),
+                "body",e.body())).toList();
             var data = Map.of("run_id", id, "message", input, "previous", previous, "history", support ? List.of() : history,
-                "docs", support ? store.docs() : List.of(), "instruction", support ? "" : config);
+                "passages", passages, "docs", support ? store.docs() : List.of(), "instruction", support ? "" : config);
             var answer = deltas == null ? ai.post().uri("/support").body(data).retrieve().body(Answer.class)
                 : ModelStream.read(ai, data, store, deltas);
             if (answer==null || answer.reply()==null || answer.reply().isBlank() || answer.steps()==null)
                 throw new RestClientException("Invalid AI response");
-            return answer;
+            return new Answer(answer.reply(), answer.source(), answer.mode(), answer.steps(), answer.tokens(),matches);
         }
         var output = switch(node.type()) {
             case "format" -> config.replace("{{input}}", input);
@@ -124,6 +134,7 @@ class Engine {
         var parents = nodes.stream().flatMap(n -> n.after().stream()).collect(Collectors.toSet());
         var outputs = new LinkedHashMap<String,String>();
         var steps = new ArrayList<Step>();
+        var evidence = new LinkedHashSet<Evidence>();
         var sources = new LinkedHashSet<String>();
         String mode = "local", error = null;
         Integer tokens = 0;
@@ -145,6 +156,7 @@ class Engine {
                 if (!"local".equals(result.mode())) mode = result.mode();
                 if (!result.source().isBlank()) sources.add(result.source());
                 outputs.put(n.id(), result.reply());
+                if(result.evidence()!=null) evidence.addAll(result.evidence());
                 steps.addAll(result.steps());
                 steps.add(new Step(name, result.reply(), (System.nanoTime()-tick)/1_000_000));
             } catch (IllegalArgumentException e) {
@@ -163,7 +175,7 @@ class Engine {
         }
         String reply = error!=null ? "" : outputs.entrySet().stream()
             .filter(e -> !parents.contains(e.getKey())).map(Map.Entry::getValue).collect(Collectors.joining("\n"));
-        var answer = new Answer(reply, String.join("、", sources), mode, steps, tokens);
+        var answer = new Answer(reply, String.join("、", sources), mode, steps, tokens,List.copyOf(evidence));
         return new Run(id, app.id(), thread, start, System.currentTimeMillis()-start, message, answer,
             error, published ? app.version() : 0);
     }

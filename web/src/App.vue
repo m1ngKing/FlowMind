@@ -51,6 +51,7 @@ import {
 import RunInfo from './RunInfo.vue'
 import Studio from './Studio.vue'
 import Team from './Team.vue'
+import Library from './Library.vue'
 import { roles, user, editable, manager, resetSession } from './session'
 import './workspace.css'
 const groups = [
@@ -577,13 +578,15 @@ async function upload(event: Event) {
                 <Plus />新建应用
               </button>
               <button v-else-if="page === '知识库' && editable" class="btn primary" @click="editDoc()">
-                <Plus />添加资料</button
+                <Plus />添加条目</button
               ><button v-else class="link" @click="go('工作台')">返回工作台<ArrowRight /></button>
             </div>
 
             <section v-if="page === '知识库'">
+              <Library @ask="view(apps.find((a) => a.id === 'support')!)" />
+              <h2 style="margin-bottom: 12px">关键词条目</h2>
               <label class="docquery"
-                >搜索标题、关键词或原文<input v-model="docSearch" placeholder="例如 退货"
+                >筛选条目标题、关键词或原文<input v-model="docSearch" placeholder="例如 退货"
               /></label>
               <div class="docs">
                 <article v-for="d in docs" :key="d.id" class="panel">

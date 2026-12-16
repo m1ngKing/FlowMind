@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import References from './References.vue'
 import { type Run, mode, stamp } from './demo'
 defineProps<{ run: Run }>()
 </script>
@@ -9,6 +10,7 @@ defineProps<{ run: Run }>()
       {{ run.elapsedMs }} ms · {{ run.answer.tokens ?? '未返回' }} Token
     </p>
     <div v-if="run.answer.source" class="citation">引用资料 · {{ run.answer.source }}</div>
+    <References v-if="run.answer.evidence?.length" :items="run.answer.evidence" />
     <details :open="!!run.error && run.error !== '已停止'">
       <summary>
         执行步骤 · {{ run.answer.steps.length }}　{{

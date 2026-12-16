@@ -11,7 +11,12 @@ final class Domain {
                boolean favorite, List<Node> nodes, int version, long created, long updated) {}
     record Doc(String id, String title, String keywords, String body) {}
     record Step(String name, String detail, long elapsedMs) {}
-    record Answer(String reply, String source, String mode, List<Step> steps, Integer tokens) {}
+    record Evidence(String filename,int part,int page,int start,int end,String body,double score) {}
+    record Answer(String reply, String source, String mode, List<Step> steps, Integer tokens, List<Evidence> evidence) {
+        Answer(String reply,String source,String mode,List<Step> steps,Integer tokens) {
+            this(reply,source,mode,steps,tokens,List.of());
+        }
+    }
     record Run(String id, String appId, String threadId, long started, long elapsedMs, String message,
                Answer answer, String error, int version) {}
 
