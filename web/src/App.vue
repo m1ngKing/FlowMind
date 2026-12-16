@@ -35,6 +35,8 @@ import {
   Zap,
 } from 'lucide-vue-next'
 import Landscape from './Landscape.vue'
+import Tides from './Tides.vue'
+import SceneControls from './SceneControls.vue'
 import Trend from './Trend.vue'
 import {
   api,
@@ -425,6 +427,7 @@ async function upload(event: Event) {
           <span class="space-logo"><Layers :size="17" /></span><span>{{ user?.organization }}</span
           ><ChevronsUpDown :size="15" />
         </button>
+        <SceneControls />
         <nav aria-label="主导航">
           <section v-for="group in groups" :key="group.title">
             <p v-if="group.title">{{ group.title }}</p>
@@ -471,6 +474,7 @@ async function upload(event: Event) {
         <strong>{{ page }}</strong>
         <span class="demo" v-if="user">{{ roles[user.role] }}</span>
         <div class="tools">
+          <SceneControls />
           <button class="search" title="搜索应用" aria-label="搜索应用" @click="show('搜索')">
             <Search :size="16" /><span>搜索应用...</span><kbd>Ctrl K</kbd>
           </button>
@@ -494,7 +498,7 @@ async function upload(event: Event) {
         </div>
       </header>
 
-      <main id="main" tabindex="-1">
+      <main id="main" tabindex="-1" :class="{ dashboard: home }">
         <p v-if="fatal" role="alert" class="panel warning">
           {{ fatal }} <button class="link" @click="refresh">重新连接</button>
         </p>
@@ -515,6 +519,15 @@ async function upload(event: Event) {
               <section class="hero">
                 <Landscape />
                 <div class="intro">
+                  <div class="dateline">
+                    {{
+                      new Date().toLocaleDateString('zh-CN', {
+                        month: 'long',
+                        day: 'numeric',
+                        weekday: 'long',
+                      })
+                    }}
+                  </div>
                   <h1>{{ greeting }}，{{ profile.name }}</h1>
                   <p>
                     今天应用已运行 <b>{{ stats[1].metric }}</b> 次，<button
@@ -569,6 +582,7 @@ async function upload(event: Event) {
               </section>
             </template>
             <div v-else class="page-title">
+              <Tides />
               <h1>{{ page }}</h1>
               <button
                 class="btn primary"
@@ -615,7 +629,7 @@ async function upload(event: Event) {
                 </button>
               </div>
               <div class="grid">
-                <article v-for="app in listing" :key="app.id" class="panel tile">
+                <article v-for="app in listing" :key="app.id" class="panel tile" :class="app.color">
                   <button class="app-link" @click="templates ? create(app) : view(app)">
                     <span class="badge" :class="app.color"><component :is="symbols[app.icon]" /></span>
                     <strong>{{ app.name }}</strong>

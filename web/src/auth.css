@@ -21,13 +21,6 @@
   position: relative;
   background: #e6f7f1;
 }
-.auth-art canvas {
-  width: 126%;
-  height: 100%;
-  position: absolute;
-  top: 0;
-  left: -11%;
-}
 .auth-art .brand {
   position: relative;
   height: 100%;

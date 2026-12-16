@@ -396,13 +396,6 @@ main {
   border-radius: 16px;
   background: #e5f7f2;
 }
-.hero canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-}
 .intro {
   padding: 28px 32px 29px;
 }
@@ -1020,10 +1013,6 @@ dialog::backdrop {
   .meta {
     gap: 5px;
   }
-  .hero canvas {
-    left: 0;
-    width: 110%;
-  }
   tr > :nth-child(5) {
     display: none;
   }
@@ -1113,9 +1102,6 @@ dialog::backdrop {
   .intro {
     padding: 24px 20px;
   }
-  .hero canvas {
-    width: 125%;
-  }
   h1 {
     font-size: 24px;
   }
@@ -1198,13 +1184,6 @@ dialog::backdrop {
   .intro p {
     font-size: 13px;
     margin: 6px 0 20px;
-  }
-  .hero canvas {
-    width: 165%;
-    left: -29%;
-    height: 78%;
-    top: 22%;
-    mask-image: linear-gradient(transparent, #000 25%);
   }
   .btn {
     padding: 0 12px;

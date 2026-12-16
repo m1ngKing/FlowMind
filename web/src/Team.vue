@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Tides from './Tides.vue'
 import { ref, onMounted } from 'vue'
 import { UserPlus, Copy } from 'lucide-vue-next'
 import { api, stamp } from './demo'
@@ -77,6 +78,7 @@ function select(m: Member, event: Event) {
 <template>
   <div class="team">
     <div class="page-title">
+      <Tides />
       <h1>成员管理</h1>
       <button class="link" :disabled="busy" @click="action(async () => {})">刷新列表</button>
     </div>

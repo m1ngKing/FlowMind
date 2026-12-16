@@ -38,6 +38,7 @@ const path = computed(() => {
     <path :d="path + ' V46 H0Z'" :fill="'url(#' + id + ')'" />
     <path
       :d="path"
+      pathLength="1"
       stroke="currentColor"
       stroke-width="2.2"
       vector-effect="non-scaling-stroke"

@@ -3,6 +3,7 @@ import { onMounted, onBeforeUnmount, ref, computed } from 'vue'
 import { ArrowRight, Eye, EyeOff, LockKeyhole } from 'lucide-vue-next'
 import App from './App.vue'
 import Landscape from './Landscape.vue'
+import SceneControls from './SceneControls.vue'
 import { api } from './demo'
 import { user, checkSession, accountEvents, type Actor } from './session'
 import './auth.css'
@@ -104,9 +105,10 @@ async function submit() {
 <template>
   <App v-if="ready && user && !invite" :key="user.id" />
   <div class="gateway" v-else>
+    <Landscape full />
+    <SceneControls />
     <section class="auth-box">
       <div class="auth-art">
-        <Landscape />
         <div class="brand">
           <svg width="36" height="36" viewBox="0 0 38 38" aria-hidden="true">
             <path fill="#08a68a" d="M3 13Q3 3 13 3H36L27 12H12V24L3 33Z" />

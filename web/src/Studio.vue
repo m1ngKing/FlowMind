@@ -61,6 +61,13 @@ const examples = computed(
       classify: ['紧急：系统故障，请协助处理'],
     })[props.entry.nodes[0].type],
 )
+const composer = ref<HTMLTextAreaElement>()
+async function fillDraft(text: string) {
+  input.value = text
+  await nextTick()
+  composer.value?.focus()
+  composer.value?.setSelectionRange(text.length, text.length)
+}
 function bottom() {
   nextTick(() => {
     if (scroll.value) scroll.value.scrollTop = scroll.value.scrollHeight
@@ -188,11 +195,37 @@ function saved(message: string) {
         </div>
         <div class="messages" ref="scroll" aria-live="polite">
           <div class="welcome" v-if="!messages.length && !pending">
-            <span class="badge" :class="entry.color"><component :is="symbols[entry.icon]" /></span>
+            <div class="flight" :class="entry.color">
+              <svg aria-hidden="true" viewBox="0 0 360 96">
+                <path
+                  d="M4 69C75 80 121 40 84 30C50 21 66 90 169 70S211 13 298 42"
+                  stroke="currentColor"
+                  stroke-dasharray="4 6"
+                  fill="none"
+                  stroke-linecap="round"
+                />
+                <g class="plane">
+                  <path fill="var(--tone)" d="M281 32L330 12L311 60L302 42L291 48L293 38Z" />
+                  <path fill="var(--dark)" d="M293 38L330 12L302 42L291 48Z" />
+                  <path fill="#ffffff7d" d="M281 32L330 12L293 38Z" />
+                </g>
+                <path
+                  fill="#f7ab48"
+                  d="M118 12Q119 21 127 22Q119 23 118 32Q117 23 109 22Q117 21 118 12Z"
+                />
+                <path
+                  fill="var(--tone)"
+                  d="M256 53Q257 61 264 62Q257 63 256 71Q255 63 248 62Q255 61 256 53Z"
+                />
+                <circle cx="63" cy="47" r="3" fill="var(--tone)" />
+                <circle cx="276" cy="78" r="2.8" fill="#fbac53" />
+              </svg>
+              <span class="badge"><component :is="symbols[entry.icon]" /></span>
+            </div>
             <h2>{{ entry.name }}</h2>
             <p>{{ entry.summary || '输入内容，试运行你的应用。' }}</p>
             <div v-if="!published" class="suggestions">
-              <button v-for="sample in examples" :key="sample" @click="input = sample">
+              <button v-for="sample in examples" :key="sample" @click="fillDraft(sample)">
                 {{ sample }}
               </button>
             </div>
@@ -205,7 +238,7 @@ function saved(message: string) {
                 {{ r.error || r.answer.reply }}
               </div>
               <RunInfo :run="r" />
-              <button class="link" v-if="r.error" :disabled="!!pending" @click="input = r.message">
+              <button class="link" v-if="r.error" :disabled="!!pending" @click="fillDraft(r.message)">
                 重新填入原输入
               </button>
             </div>
@@ -225,6 +258,7 @@ function saved(message: string) {
         <form class="composer" @submit.prevent="submit">
           <p role="alert" class="error" v-if="error">{{ error }}</p>
           <textarea
+            ref="composer"
             v-model="input"
             maxlength="500"
             :disabled="!!pending"
