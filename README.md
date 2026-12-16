@@ -4,6 +4,20 @@ FlowMind 是一个从智能客服场景起步的 AI 工作流项目。第一版�
 
 [项目进度](PROGRESS.md) · [需求初稿](docs/requirements/overview.md) · [界面设计规范](design-system/flowmind/MASTER.md) · [开发任务](https://github.com/m1ngKing/FlowMind/issues)
 
+## 预览工作台
+
+在项目根目录打开 PowerShell，首次运行时用 `npm.cmd ci` 安装锁定的依赖。
+
+```powershell
+Set-Location web
+npm.cmd ci
+npm.cmd run dev
+```
+
+打开终端显示的本地地址。点击「浏览模板」创建智能客服草稿，或点击横幅中的异常提示查看失败步骤。按 Ctrl + K 搜索应用。在 `web` 目录运行 `npm.cmd run build` 可以检查类型并构建前端。
+
+[工作台原型](design-system/flowmind/pages/dashboard.md) 使用演示数据，可单独运行。草稿、收藏、显示名称和通知已读状态保存在当前浏览器，尚未连接 Java、Python 服务或真实模型。
+
 ## 检查 Java 服务
 
 使用 JDK 21 和 Maven，在项目根目录运行以下命令。
@@ -40,7 +54,7 @@ Python 服务通过 LangGraph 编排两条路径。默认演示模式使用本�
 | --- | --- | --- |
 | [server](server/) | Java 21、Spring Boot | 接收问题，调用 Python 服务，返回运行编号和耗时 |
 | [ai](ai/) | FastAPI、LangChain、LangGraph | 查询示例条款、选择回答路径、生成回复 |
-| [web](web/) | Vue 3、TypeScript、Vite | 已配置依赖，计划展示问答与执行过程 |
+| [web](web/) | Vue 3、TypeScript、Vite | 工作台原型，支持创建草稿、搜索应用和查看演示运行详情 |
 
 ## 在本地验证客服流程
 

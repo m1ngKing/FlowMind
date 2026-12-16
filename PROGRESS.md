@@ -19,6 +19,7 @@
 - [x] 实现 [GET /api/health](docs/learning/01-health.md)，通过自动化测试和浏览器验证
 - [x] 搭建 FastAPI 和 LangGraph 客服流程，通过 4 项本地测试
 - [x] 安装 Vue 3、TypeScript 和 Vite 依赖
+- [x] 实现[工作台交互原型](design-system/flowmind/pages/dashboard.md)，在桌面和窄屏验证应用草稿、搜索、收藏及演示运行记录
 - [x] 验证开发环境可打包 Java、运行 Python 单元测试并编译 Vue 示例模板
 - [x] 验证 Docker 和 Compose 客户端版本命令
 - [ ] 首次启动 Docker Desktop 后验证容器引擎可用
