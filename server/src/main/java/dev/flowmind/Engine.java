@@ -6,6 +6,7 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.function.Consumer;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -25,7 +26,7 @@ class Engine {
         var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
             .version(HttpClient.Version.HTTP_1_1).build();
         var factory = new JdkClientHttpRequestFactory(client);
-        factory.setReadTimeout(Duration.ofSeconds(30));
+        factory.setReadTimeout(Duration.ofSeconds(110));
         ai = RestClient.builder().baseUrl(url).requestFactory(factory).build();
     }
 
@@ -71,14 +72,37 @@ class Engine {
         }
     }
 
-    private Answer invoke(Node node, String input, String previous) {
+    record ModelInfo(String location, String name) {}
+
+    ModelInfo modelInfo() {
+        try {
+            return ai.get().uri("/model").retrieve().body(ModelInfo.class);
+        } catch (RestClientException unavailable) {
+            return new ModelInfo("offline", "");
+        }
+    }
+
+    void cancel(UUID id) {
+        try {
+            ai.delete().uri("/support/{id}",id).retrieve().toBodilessEntity();
+        } catch (RestClientException ignored) {
+            // Local cancellation still works when the AI service has gone offline.
+        }
+    }
+
+    private Answer invoke(String id, Node node, String input, List<Run> recent, Consumer<String> deltas) {
         var config = node.config();
         if (node.type().equals("support") || node.type().equals("generate")) {
             if (input.length()>500) throw new IllegalArgumentException("问答或模型节点输入超过 500 字");
             boolean support = node.type().equals("support");
-            var data = Map.of("message", input, "previous", previous,
+            String previous = recent.isEmpty() ? "" : recent.getLast().message()+"\n"+recent.getLast().answer().source();
+            var history = recent.stream().map(run -> Map.of("question",run.message(),
+                "reply",run.answer().reply().codePoints().limit(1000)
+                    .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString())).toList();
+            var data = Map.of("run_id", id, "message", input, "previous", previous, "history", support ? List.of() : history,
                 "docs", support ? store.docs() : List.of(), "instruction", support ? "" : config);
-            var answer = ai.post().uri("/support").body(data).retrieve().body(Answer.class);
+            var answer = deltas == null ? ai.post().uri("/support").body(data).retrieve().body(Answer.class)
+                : ModelStream.read(ai, data, store, deltas);
             if (answer==null || answer.reply()==null || answer.reply().isBlank() || answer.steps()==null)
                 throw new RestClientException("Invalid AI response");
             return answer;
@@ -93,10 +117,10 @@ class Engine {
         return new Answer(output, "", "local", List.of(), 0);
     }
 
-    Run execute(String id, String thread, App app, String message, boolean published) {
+    Run execute(String id, String thread, App app, String message, boolean published, Consumer<String> deltas) {
         var nodes = order(published ? store.release(app) : app.nodes());
         long start = System.currentTimeMillis();
-        String previous = store.previous(app.id(), thread);
+        var recent = store.recent(app.id(), thread);
         var parents = nodes.stream().flatMap(n -> n.after().stream()).collect(Collectors.toSet());
         var outputs = new LinkedHashMap<String,String>();
         var steps = new ArrayList<Step>();
@@ -111,7 +135,10 @@ class Engine {
                 String input = n.after().isEmpty() ? message :
                         n.after().stream().map(outputs::get).collect(Collectors.joining("\n"));
                 if (input.length()>8000) throw new IllegalArgumentException("节点输入过长，请精简内容");
-                var result = invoke(n, input, previous);
+                // Only the single final output belongs in the chat. Keep intermediate nodes private.
+                boolean terminal = !parents.contains(n.id()) && parents.size() == nodes.size()-1;
+                var result = invoke(id, n, input, recent, terminal ? deltas : null);
+                if (Thread.currentThread().isInterrupted()) throw new IllegalArgumentException("已停止");
                 if (result.tokens()==null) tokens = null;
                 else if (tokens!=null) tokens += result.tokens();
                 if (result.reply().length()>8000) throw new IllegalArgumentException("节点输出超过 8000 字");
@@ -129,6 +156,7 @@ class Engine {
             }
             if (error!=null) {
                 if (Thread.interrupted()) error = "已停止";
+                if (n.type().equals("generate") || n.type().equals("support")) tokens = null;
                 steps.add(new Step(name, error, (System.nanoTime()-tick)/1_000_000));
                 break;
             }

@@ -31,7 +31,18 @@ class Workspace {
 
     @Transactional
     public void initialize() {
-        if (db.queryForObject("select count(*) from profile", Integer.class) != 0) return;
+        if (db.queryForObject("select count(*) from profile", Integer.class) != 0) {
+            // Upgrade an existing workspace without touching any user-created app.
+            if (db.queryForObject("select count(*) from apps where id='chat'", Integer.class) == 0) {
+                var chat = Catalog.CHAT;
+                String name = chat.name();
+                for (int i=2; db.queryForObject("select count(*) from apps where title=?", Integer.class, name)>0; i++)
+                    name = chat.name()+" "+i;
+                insert(chat.id(), new App(chat.id(), name, chat.kind(), chat.summary(), chat.icon(), chat.color(),
+                    false, chat.nodes(), 0, 0, 0), System.currentTimeMillis());
+            }
+            return;
+        }
         db.update("insert into profile(id,display_name) values(1,'Ming')");
         long time = System.currentTimeMillis() - Catalog.TEMPLATES.size();
         for (var a : Catalog.TEMPLATES.reversed()) insert(a.id(), a, time++);
@@ -91,12 +102,11 @@ class Workspace {
         return db.query("select * from runs order by started desc", runRow);
     }
 
-    String previous(String app, String thread) {
+    List<Run> recent(String app, String thread) {
         return db.query("""
             select * from runs where app_id=? and thread_id=? and failure is null
-            order by started desc limit 1
-            """, runRow, app, thread).stream().findFirst()
-            .map(r -> r.message()+"\n"+r.answer().source()).orElse("");
+            order by started desc limit 4
+            """, runRow, app, thread).reversed();
     }
 
     @Transactional

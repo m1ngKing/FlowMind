@@ -9,8 +9,12 @@ defineProps<{ run: Run }>()
       {{ run.elapsedMs }} ms · {{ run.answer.tokens ?? '未返回' }} Token
     </p>
     <div v-if="run.answer.source" class="citation">引用资料 · {{ run.answer.source }}</div>
-    <details :open="!!run.error">
-      <summary>执行步骤 · {{ run.answer.steps.length }}　{{ mode[run.answer.mode] }}</summary>
+    <details :open="!!run.error && run.error !== '已停止'">
+      <summary>
+        执行步骤 · {{ run.answer.steps.length }}　{{
+          run.error ? (run.error === '已停止' ? '已停止' : '未完成') : mode[run.answer.mode]
+        }}
+      </summary>
       <ol class="steps">
         <li
           v-for="(step, i) of run.answer.steps"

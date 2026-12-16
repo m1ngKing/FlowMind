@@ -388,3 +388,45 @@ button:disabled {
     padding: 14px;
   }
 }
+
+.model-label {
+  color: var(--accent);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.chat-tools {
+  flex-wrap: wrap;
+}
+.live-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--accent);
+  font-size: 13px;
+  margin-top: 10px;
+}
+.live-state i {
+  display: block;
+  background: currentColor;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-state i {
+    animation: none;
+  }
+}
+.state.stopped {
+  color: #485968;
+  background: #edf1f5;
+}
+.state.stopped i {
+  background: #63717e;
+}

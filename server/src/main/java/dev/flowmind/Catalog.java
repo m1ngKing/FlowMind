@@ -10,8 +10,12 @@ final class Catalog {
         return new App(id, name, kind, description, icon, color, false, nodes, 0, 0, 0);
     }
 
+    static final App CHAT = app("chat","AI 对话","智能体","连续提问、整理思路或起草内容","Bot","blue",
+            "generate","你是 FlowMind 助手，请用用户的语言简洁、准确地回答问题。不确定时说明原因。");
+
     static final List<App> TEMPLATES = List.of(
         app("support","智能客服助手","智能体","结合企业知识库，自动解答客户咨询","Headset","green","support",""),
+        CHAT,
         app("copy","多平台文案生成","工作流","根据商品资料生成两种渠道的文案草稿","Feather","purple","format",
             "社交动态\n今天的推荐：{{input}}。想了解更多，欢迎留言。\n\n商品详情页\n商品亮点：{{input}}。请在下单前核对规格。"),
         app("sales","销售数据分析","工作流","汇总销售数字，计算总额、均值与极值","ChartColumnIncreasing","blue","stats",""),

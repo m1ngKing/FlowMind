@@ -1,11 +1,20 @@
 """本地售后问答。仅显式启用 model 模式时才向模型服务发送问题。"""
+import asyncio
+import json
 import os
 import re
+from urllib.parse import urlparse
 from time import perf_counter
 from typing import TypedDict
+from uuid import UUID
+
+import httpx
 
 from fastapi import FastAPI, HTTPException
-from langchain_core.output_parsers import StrOutputParser
+from fastapi.responses import StreamingResponse
+from langgraph.config import get_stream_writer
+from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.prompts import MessagesPlaceholder
 from langchain_core.prompts import ChatPromptTemplate
 from langgraph.graph import START, END, StateGraph
 from pydantic import BaseModel, StringConstraints
@@ -29,18 +38,28 @@ class Document(BaseModel):
     body: str
 
 
+class Turn(BaseModel):
+    question: str
+    reply: str
+
+
 class Request(BaseModel):
+    run_id: UUID | None = None
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
     previous: str = ""
     docs: list[Document] | None = None
     instruction: str = ""
+    history: list[Turn] = []
 
 
 class State(TypedDict, total=False):
+    run_id: UUID | None
     message: str
     previous: str
     docs: list[Document] | None
     instruction: str
+    history: list[Turn]
+    streaming: bool
     tokens: int | None
     source: str
     policy: str
@@ -70,27 +89,91 @@ def lookup(state: State):
                        "elapsedMs": int((perf_counter()-start)*1000)}]}
 
 
-def answer(state: State):
+generation = ChatPromptTemplate.from_messages([
+    ("system", "完成指定任务，不宣称执行了外部操作。任务：{instruction}"),
+    MessagesPlaceholder("conversation"),
+    ("human", "{message}"),
+])
+
+
+def model_enabled():
+    return os.getenv("FLOWMIND_MODE") == "model"
+
+
+@app.get("/model")
+def model_info():
+    if not model_enabled():
+        return {"location": "rules", "name": ""}
+    host = urlparse(os.getenv("FLOWMIND_URL", "")).hostname
+    local = host in ("localhost", "127.0.0.1", "::1")
+    return {"location": "loopback" if local else "remote", "name": os.getenv("FLOWMIND_MODEL", "")}
+
+
+def make_model(client):
+    from langchain_openai import ChatOpenAI
+    return ChatOpenAI(model=os.environ["FLOWMIND_MODEL"], api_key=os.environ["FLOWMIND_KEY"],
+                      base_url=os.environ["FLOWMIND_URL"], timeout=30, max_retries=0,
+                      max_tokens=768, temperature=0.25, stream_usage=True, http_async_client=client)
+
+
+async def generate(state: State, client):
+    template = generation if state["instruction"] else prompt
+    messages = []
+    for turn in state["history"][-4:]:
+        messages.extend([HumanMessage(content=turn.question), AIMessage(content=turn.reply)])
+    chain = template | make_model(client)
+    data = {**state, "conversation": messages}
+    if not state["streaming"]:
+        result = await chain.ainvoke(data)
+        return result.text, (result.usage_metadata or {}).get("total_tokens")
+
+    # Custom events cross the graph boundary while the node is still running.
+    writer = get_stream_writer()
+    tokens, reply = None, ""
+    async for chunk in chain.astream(data):
+        if chunk.usage_metadata:
+            tokens = chunk.usage_metadata.get("total_tokens")
+        if chunk.text:
+            reply += chunk.text
+            if len(reply) > 8000:
+                raise ValueError("Output too long")
+            writer({"type": "delta", "text": chunk.text})
+    return reply, tokens
+
+
+active: dict[UUID, asyncio.Task] = {}
+
+
+@app.delete("/support/{run_id}")
+async def cancel(run_id: UUID):
+    task = active.get(run_id)
+    if task:
+        task.cancel()
+    return {"cancelled": bool(task)}
+
+
+async def answer(state: State):
     start = perf_counter()
-    tokens = 0
-    use_model = os.getenv("FLOWMIND_MODE") == "model"
+    use_model = model_enabled()
     if use_model:
-        from langchain_openai import ChatOpenAI
-        model = ChatOpenAI(model=os.environ["FLOWMIND_MODEL"], api_key=os.environ["FLOWMIND_KEY"],
-                           base_url=os.environ["FLOWMIND_URL"], timeout=20, max_retries=0)
-        template = prompt if not state["instruction"] else ChatPromptTemplate.from_messages([
-            ("system", "完成指定任务，不宣称执行了外部操作。任务：{instruction}"),
-            ("human", "上一轮：{previous}\n输入：{message}")])
-        result = (template | model).invoke(state)
-        reply = StrOutputParser().invoke(result)
-        tokens = (result.usage_metadata or {}).get("total_tokens")
+        # Own the HTTP connection for this invocation, so cancellation closes the upstream stream too.
+        key = state["run_id"]
+        if key is not None:
+            active[key] = asyncio.current_task()
+        try:
+            async with asyncio.timeout(100), httpx.AsyncClient(timeout=30) as client:
+                reply, tokens = await generate(state, client)
+        finally:
+            if key is not None:
+                active.pop(key, None)
         if not reply.strip():
             raise ValueError("Empty model response")
     else:
-        reply = state["policy"]
+        reply, tokens = state["policy"], 0
     return {"reply": reply, "tokens": tokens, "mode": "model" if use_model else "demo",
             "steps": state["steps"] + [{"name": "生成答复", "elapsedMs": int((perf_counter()-start)*1000),
-                                        "detail": "LangChain 模型调用" if use_model else "直接引用条款，未调用大模型"}]}
+                                        "detail": ("LangChain · " + os.environ["FLOWMIND_MODEL"])
+                                        if use_model else "直接引用条款，未调用大模型"}]}
 
 
 def fallback(state: State):
@@ -102,7 +185,8 @@ builder = StateGraph(State)
 builder.add_node("lookup", lookup)
 builder.add_node("answer", answer)
 builder.add_node("fallback", fallback)
-builder.add_edge(START, "lookup")
+builder.add_conditional_edges(START, lambda s: "answer" if s["instruction"] else "lookup",
+                              ["answer", "lookup"])
 builder.add_conditional_edges("lookup", lambda s: "answer" if s["source"] else "fallback",
                               ["answer", "fallback"])
 builder.add_edge("answer", END)
@@ -110,16 +194,44 @@ builder.add_edge("fallback", END)
 graph = builder.compile()
 
 
-@app.post("/support")
-def support(request: Request):
-    if request.instruction and os.getenv("FLOWMIND_MODE") != "model":
+def initial(request: Request, streaming: bool):
+    if request.instruction and not model_enabled():
         raise HTTPException(409, "Model not configured")
+    return {**dict(request), "streaming": streaming, "source": "", "steps": []}
+
+
+def public_answer(state):
+    return {key: state[key] for key in ("reply", "mode", "source", "steps", "tokens")}
+
+
+@app.post("/support")
+async def support(request: Request):
+    data = initial(request, False)
     try:
-        data = dict(request)
-        if request.instruction:
-            result = {"source": "", **answer({**data, "steps": []})}
-        else:
-            result = graph.invoke(data)
+        return public_answer(await graph.ainvoke(data))
     except Exception as exc:
         raise HTTPException(502, "Workflow failed") from exc
-    return {k: result[k] for k in ("reply", "mode", "source", "steps", "tokens")}
+
+
+def line(event):
+    return json.dumps(event, ensure_ascii=False) + "\n"
+
+
+@app.post("/support/stream")
+async def stream(request: Request):
+    data = initial(request, True)
+
+    async def events():
+        try:
+            async for kind, value in graph.astream(data, stream_mode=["custom", "values"]):
+                if kind == "custom":
+                    yield line(value)
+                elif "reply" in value:
+                    yield line({"type": "done", "answer": public_answer(value)})
+        except Exception as exc:
+            # No upstream exception content (URLs, keys or prompt data) on the wire.
+            from openai import APITimeoutError
+            timeout = isinstance(exc, (TimeoutError, APITimeoutError))
+            yield line({"type": "failed", "reason": "timeout" if timeout else "model"})
+
+    return StreamingResponse(events(), media_type="application/x-ndjson")

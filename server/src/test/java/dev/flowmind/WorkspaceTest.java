@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +34,20 @@ class WorkspaceTest {
         ai.createContext("/support", exchange -> {
             try (exchange) {
                 var input = json.readTree(exchange.getRequestBody());
+                if (exchange.getRequestURI().getPath().equals("/support/stream")) {
+                    exchange.getResponseHeaders().set("Content-Type","application/x-ndjson");
+                    exchange.sendResponseHeaders(200,0);
+                    var out = exchange.getResponseBody();
+                    out.write(json.writeValueAsBytes(Map.of("type","delta","text","你好\n世界")));
+                    out.write('\n');
+                    out.flush();
+                    if (!input.path("message").asText().equals("断流")) {
+                        out.write(json.writeValueAsBytes(Map.of("type","done","answer",
+                            new Answer("你好\n世界","","model",List.of(),12))));
+                        out.write('\n');
+                    }
+                    return;
+                }
                 if (input.path("message").asText().equals("故障")) {
                     exchange.sendResponseHeaders(503,-1);
                     return;
@@ -70,6 +85,28 @@ class WorkspaceTest {
         assertEquals(before+4,store.runs().size());
         mvc.perform(get("/api/workspace")).andExpect(status().isOk())
             .andExpect(jsonPath("$.runs[0].answer.steps[0].elapsedMs").isNumber());
+    }
+
+    @Test void streamsDeltasThenCommitsAndNeverAcceptsTruncatedOutput() throws Exception {
+        for (String input : List.of("普通对话","断流")) {
+            var question = new RunsApi.Question(input,"chat",UUID.randomUUID(),UUID.randomUUID(),false);
+            String body = mvc.perform(post("/api/runs/stream").contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsBytes(question))).andExpect(status().isOk())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM))
+                    .andReturn().getResponse().getContentAsString();
+            assertTrue(body.startsWith("event: start"));
+            assertTrue(body.contains("event: delta\ndata: {\"text\":\"你好\\n世界\"}\n\n"));
+            var run = json.readValue(body.split("event: done\ndata: ")[1], Run.class);
+            assertEquals(run,store.runs().getFirst());
+            if (input.equals("断流")) {
+                assertTrue(run.error().contains("中断"));
+                assertTrue(run.answer().reply().isEmpty());
+                assertTrue(store.recent("chat",run.threadId()).isEmpty());
+            } else {
+                assertNull(run.error());
+                assertEquals(12,run.answer().tokens());
+            }
+        }
     }
 
     @Test void ordersDependenciesAndRejectsCycles() {

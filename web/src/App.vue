@@ -21,6 +21,7 @@ import {
   LayoutDashboard,
   LayoutTemplate,
   Menu,
+  MessagesSquare,
   PanelLeft,
   Plus,
   Search,
@@ -54,6 +55,7 @@ const groups = [
     title: '',
     links: [
       { name: '工作台', icon: LayoutDashboard },
+      { name: 'AI 对话', icon: MessagesSquare },
       { name: '我的应用', icon: Boxes },
     ],
   },
@@ -94,7 +96,9 @@ const activeId = ref(location.hash.slice(1)),
   active = computed(() => profile.value.apps.find((a) => a.id === activeId.value))
 const jump = ref<Run>()
 const unread = computed(() =>
-  profile.value.runs.filter((r) => r.error && r.started > profile.value.readUntil),
+  profile.value.runs.filter(
+    (r) => r.error && r.error !== '已停止' && r.started > profile.value.readUntil,
+  ),
 )
 const apps = computed(() => profile.value.apps)
 const selected = ref<Entry>()
@@ -110,6 +114,10 @@ function usage(list: Run[]) {
   return list.some((r) => r.answer.tokens == null)
     ? null
     : list.reduce((s, r) => s + (r.answer.tokens ?? 0), 0)
+}
+function knownUsage(list: Run[]) {
+  const total = list.reduce((sum, r) => sum + (r.answer.tokens ?? 0), 0)
+  return list.some((r) => r.answer.tokens == null) ? (total ? '≥ ' + total : '未返回') : String(total)
 }
 const timer = window.setInterval(() => (now.value = new Date()), 60000)
 onBeforeUnmount(() => clearInterval(timer))
@@ -129,7 +137,7 @@ async function refresh() {
   }
 }
 onMounted(refresh)
-const page = ref(activeId.value ? '应用空间' : '工作台')
+const page = ref(activeId.value === 'chat' ? 'AI 对话' : activeId.value ? '应用空间' : '工作台')
 const collapsed = ref(false)
 const mobile = ref(false)
 const narrow = window.matchMedia('(max-width: 850px)')
@@ -152,6 +160,12 @@ function notify(message: string) {
   timeout = window.setTimeout(() => (toast.value = ''), 3100)
 }
 function go(to: string) {
+  if (to === 'AI 对话') {
+    const chat = apps.value.find((a) => a.id === 'chat')
+    if (chat) view(chat)
+    else notify('请确认 Java 工作台已更新并启动')
+    return
+  }
   activeId.value = ''
   jump.value = undefined
   history.replaceState(null, '', location.pathname)
@@ -208,11 +222,19 @@ const greeting = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 18 ? 
 
 function view(app: Entry, run?: Run) {
   go('应用空间')
+  if (app.id === 'chat') page.value = 'AI 对话'
   activeId.value = app.id
   jump.value = run
   history.replaceState(null, '', '#' + app.id)
   document.title = 'FlowMind · ' + app.name
 }
+function followLink() {
+  const linked = apps.value.find((a) => a.id === location.hash.slice(1))
+  if (linked) view(linked)
+  else if (ready.value) go('工作台')
+}
+onMounted(() => window.addEventListener('hashchange', followLink))
+onBeforeUnmount(() => window.removeEventListener('hashchange', followLink))
 const home = computed(() => page.value === '工作台')
 const templates = computed(() => page.value === '模板中心')
 const listing = computed(() =>
@@ -237,7 +259,11 @@ function appFor(r: Run) {
 }
 const filteredRuns = computed(() =>
   profile.value.runs
-    .map((r) => ({ ...r, app: appFor(r), state: r.error ? '失败' : '成功' }))
+    .map((r) => ({
+      ...r,
+      app: appFor(r),
+      state: r.error === '已停止' ? '已停止' : r.error ? '失败' : '成功',
+    }))
     .filter((r) => state.value === '全部状态' || r.state === state.value),
 )
 const stats = computed(() => {
@@ -247,10 +273,13 @@ const stats = computed(() => {
     const from = d.setDate(d.getDate() - 7 + i)
     const to = d.setDate(d.getDate() + 1)
     const list = profile.value.runs.filter((r) => r.started >= from && r.started < to)
+    const finished = list.filter((r) => r.error !== '已停止')
     return [
       apps.value.filter((a) => a.created < to).length,
       list.length,
-      list.length ? Math.round((1000 * list.filter((r) => !r.error).length) / list.length) / 10 : null,
+      finished.length
+        ? Math.round((1000 * finished.filter((r) => !r.error).length) / finished.length) / 10
+        : null,
       usage(list),
     ]
   })
@@ -262,7 +291,13 @@ const stats = computed(() => {
     return {
       label,
       history,
-      metric: metric ?? '—',
+      metric:
+        metric ??
+        (i === 3
+          ? knownUsage(
+              profile.value.runs.filter((r) => r.started >= new Date(now.value).setHours(0, 0, 0, 0)),
+            )
+          : '—'),
       unit: i === 2 && metric != null ? '%' : '',
       color: ['green', 'blue', 'purple', 'orange'][i],
       icon: [Shapes, Zap, CircleCheck, Coins][i],
@@ -392,7 +427,7 @@ async function upload(event: Event) {
               </button>
             </div>
             <div style="margin-top: 8px">
-              <b>{{ usage(month) ?? '未返回' }}</b
+              <b>{{ knownUsage(month) }}</b
               ><span>共 {{ month.length }} 次运行</span>
             </div>
           </div>
@@ -591,7 +626,8 @@ async function upload(event: Event) {
                   ><SlidersHorizontal :size="14" /><select aria-label="按运行状态筛选" v-model="state">
                     <option>全部状态</option>
                     <option>成功</option>
-                    <option>失败</option></select
+                    <option>失败</option>
+                    <option>已停止</option></select
                   ><ChevronDown :size="14"
                 /></label>
                 <button v-if="home" class="link" @click="go('运行记录')">
@@ -630,7 +666,11 @@ async function upload(event: Event) {
                     </td>
                     <td>{{ r.version ? 'v' + r.version : '草稿' }}</td>
                     <td>
-                      <span class="state" :class="{ failed: r.error }"><i></i>{{ r.state }}</span>
+                      <span
+                        class="state"
+                        :class="{ failed: r.state === '失败', stopped: r.state === '已停止' }"
+                        ><i></i>{{ r.state }}</span
+                      >
                     </td>
                     <td>{{ r.elapsedMs }} ms</td>
                     <td>{{ r.answer.tokens ?? '—' }}</td>
@@ -761,10 +801,13 @@ async function upload(event: Event) {
         <p v-else>暂无未读异常。</p></template
       >
       <template v-if="overlay === '用量详情'"
-        ><h2>本月 {{ usage(month) ?? '未返回' }} Token</h2>
+        ><h2>本月 {{ knownUsage(month) }} Token</h2>
         <p>
-          共运行 {{ month.length }} 次。本地规则和直接引用知识库不消耗模型
-          Token。模型未返回用量时不估算。
+          共运行 {{ month.length }} 次。本地规则和直接引用知识库不消耗模型 Token。共
+          {{
+            month.filter((r) => r.answer.tokens == null).length
+          }}
+          条记录未返回用量，「≥」仅统计已知部分。Token 表示文本用量，本机推理不产生云端调用费。
         </p></template
       >
       <form
@@ -810,7 +853,7 @@ async function upload(event: Event) {
       >
       <template v-if="overlay === '使用帮助'"
         ><p>
-          打开应用即可试运行。知识库问答默认直接引用条款，模型生成和翻译需要在 Python 服务配置模型。
+          在「AI 对话」连续提问或停止生成。智能客服先检索条款，未命中时提示人工核实。模型来源显示在对话区顶部。
         </p>
         <p>
           按 Ctrl / Command + K

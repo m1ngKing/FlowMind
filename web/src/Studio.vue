@@ -1,19 +1,47 @@
 <script setup lang="ts">
-import { ref, computed, defineAsyncComponent, nextTick, onMounted, watch } from 'vue'
+import { ref, computed, defineAsyncComponent, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ChevronRight, Plus, Send, Square, Settings2, MessagesSquare } from 'lucide-vue-next'
 import { api, stamp, symbols, type Entry, type Run } from './demo'
+import { streamRun } from './stream'
 import RunInfo from './RunInfo.vue'
 const Editor = defineAsyncComponent(() => import('./Editor.vue'))
 const props = defineProps<{ entry: Entry; runs: Run[]; jump?: Run }>()
 const emit = defineEmits<{ refresh: []; back: []; notice: [message: string] }>()
 const editing = ref(false),
   published = ref(!!props.jump?.version)
+const modelLabel = ref('')
+onMounted(async () => {
+  const labels = {
+    loopback: '本机接口',
+    remote: '外部模型接口',
+    rules: '本地规则 · 未启用模型',
+    offline: 'AI 服务未连接',
+  }
+  try {
+    const info = await api<{ location: keyof typeof labels; name: string }>('/runs/model')
+    const name = info.name === 'qwen2.5-1.5b-instruct-q4_k_m' ? 'Qwen2.5 1.5B' : info.name
+    modelLabel.value = [labels[info.location], name].filter(Boolean).join(' · ')
+  } catch {
+    modelLabel.value = '模型信息暂不可用'
+  }
+})
 const thread = ref(props.jump?.threadId || props.runs[0]?.threadId || crypto.randomUUID())
 const pending = ref(''),
   error = ref(''),
   input = ref(props.jump?.error ? props.jump.message : '')
+const live = ref(''),
+  stopping = ref(false),
+  started = ref(false),
+  submitted = ref('')
+const lastResult = ref<Run>()
+let controller: AbortController | undefined
 const scroll = ref<HTMLElement>()
-const messages = computed(() => props.runs.filter((r) => r.threadId === thread.value).reverse())
+const messages = computed(() => {
+  const list = props.runs.filter((r) => r.threadId === thread.value).reverse()
+  if (lastResult.value?.threadId === thread.value && !list.some((r) => r.id === lastResult.value!.id))
+    list.push(lastResult.value)
+  return list
+})
 const sessions = computed(() => {
   const first = new Map<string, Run>()
   for (const run of props.runs) first.set(run.threadId, run)
@@ -25,7 +53,10 @@ const examples = computed(
       support: ['收到商品后多久可以退货？', '什么时候发货？', '发票怎么开？'],
       stats: ['120, 350, 80, 245'],
       format: ['轻量通勤包，防泼水，可放 14 英寸电脑'],
-      generate: ['明天下午开会'],
+      generate:
+        props.entry.id === 'chat'
+          ? ['用一个例子解释什么是工作流', '帮我写一封会议邀请', '给我三条学习 Java 的建议']
+          : ['明天下午开会'],
       classify: ['紧急：系统故障，请协助处理'],
     })[props.entry.nodes[0].type],
 )
@@ -45,32 +76,64 @@ function choose(id: string) {
   error.value = ''
   input.value = ''
 }
+onBeforeUnmount(() => {
+  if (pending.value) void api('/runs/' + pending.value, 'DELETE').catch(() => {})
+  controller?.abort()
+})
 async function submit() {
   if (!input.value.trim() || pending.value) return
   error.value = ''
+  live.value = ''
+  submitted.value = input.value
+  started.value = false
+  stopping.value = false
   pending.value = crypto.randomUUID()
+  controller = new AbortController()
+  const timeout = window.setTimeout(() => controller?.abort(), 1300000)
+  bottom()
   try {
-    await api('/runs', 'POST', {
-      id: pending.value,
-      message: input.value,
-      threadId: thread.value,
-      appId: props.entry.id,
-      published: published.value,
-    })
-    input.value = ''
+    const run = await streamRun(
+      {
+        id: pending.value,
+        message: submitted.value,
+        threadId: thread.value,
+        appId: props.entry.id,
+        published: published.value,
+      },
+      controller.signal,
+      () => {
+        started.value = true
+      },
+      (part) => {
+        const box = scroll.value
+        const follow = box && box.scrollHeight - box.scrollTop - box.clientHeight < 65
+        live.value += part
+        if (follow) bottom()
+      },
+    )
+    lastResult.value = run
+    if (!run.error) input.value = ''
   } catch (e) {
-    error.value = (e as Error).message
+    error.value =
+      e instanceof TypeError || controller.signal.aborted
+        ? '连接中断，请检查运行记录后重试。'
+        : (e as Error).message
   } finally {
+    clearTimeout(timeout)
     pending.value = ''
+    stopping.value = false
     emit('refresh')
     bottom()
   }
 }
 async function stop() {
+  if (!pending.value || stopping.value) return
+  stopping.value = true
   try {
     await api('/runs/' + pending.value, 'DELETE')
-  } catch (e) {
-    error.value = (e as Error).message
+  } catch {
+    error.value = '停止请求未送达，请检查连接。'
+    stopping.value = false
   }
 }
 function saved(message: string) {
@@ -112,13 +175,18 @@ function saved(message: string) {
       <div class="chat">
         <div class="chat-tools">
           <span>{{ entry.kind }} · {{ published ? '已发布版本' : '草稿试运行' }}</span>
+          <span
+            class="model-label"
+            v-if="!published && entry.nodes.some((n) => n.type === 'support' || n.type === 'generate')"
+            >{{ modelLabel }}</span
+          >
           <select v-if="entry.version" v-model="published" :disabled="!!pending" aria-label="运行版本">
             <option :value="false">当前草稿</option>
             <option :value="true">发布版 v{{ entry.version }}</option>
           </select>
         </div>
         <div class="messages" ref="scroll" aria-live="polite">
-          <div class="welcome" v-if="!messages.length">
+          <div class="welcome" v-if="!messages.length && !pending">
             <span class="badge" :class="entry.color"><component :is="symbols[entry.icon]" /></span>
             <h2>{{ entry.name }}</h2>
             <p>{{ entry.summary || '输入内容，试运行你的应用。' }}</p>
@@ -132,14 +200,26 @@ function saved(message: string) {
             <div class="question prose">{{ r.message }}</div>
             <div class="answer">
               <b>{{ entry.name }}</b>
-              <div class="prose" :class="{ error: r.error }">{{ r.error || r.answer.reply }}</div>
+              <div class="prose" :class="{ error: r.error && r.error !== '已停止' }">
+                {{ r.error || r.answer.reply }}
+              </div>
               <RunInfo :run="r" />
               <button class="link" v-if="r.error" :disabled="!!pending" @click="input = r.message">
                 重新填入原输入
               </button>
             </div>
           </section>
-          <p v-if="pending" role="status">正在执行，请稍候…</p>
+          <section v-if="pending" class="turn live" aria-busy="true">
+            <div class="question prose">{{ submitted }}</div>
+            <div class="answer">
+              <b>{{ entry.name }}</b>
+              <div class="prose" v-if="live">{{ live }}</div>
+              <div role="status" class="live-state">
+                <i></i
+                >{{ stopping ? '正在停止…' : live ? '正在生成…' : started ? '正在处理…' : '正在连接…' }}
+              </div>
+            </div>
+          </section>
         </div>
         <form class="composer" @submit.prevent="submit">
           <p role="alert" class="error" v-if="error">{{ error }}</p>
@@ -155,8 +235,14 @@ function saved(message: string) {
           ></textarea>
           <div>
             <small>{{ input.length }} / 500</small>
-            <button type="button" v-if="pending" class="btn secondary" @click="stop">
-              <Square />停止执行
+            <button
+              type="button"
+              v-if="pending"
+              :disabled="!started || stopping"
+              class="btn secondary"
+              @click="stop"
+            >
+              <Square />{{ stopping ? '正在停止' : '停止生成' }}
             </button>
             <button v-else class="btn primary" :disabled="!input.trim()"><Send />发送</button>
           </div>
