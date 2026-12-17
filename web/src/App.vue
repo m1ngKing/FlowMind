@@ -809,7 +809,13 @@ async function upload(event: Event) {
         </div>
         <RunInfo :run="selectedRun" />
         <button class="btn primary" @click="view(appFor(selectedRun), selectedRun)">
-          {{ selectedRun.error ? '带入原输入重试' : '继续会话' }}
+          {{
+            selectedRun.resumable
+              ? '返回会话选择恢复方式'
+              : selectedRun.error
+                ? '带入原输入重试'
+                : '继续会话'
+          }}
         </button>
       </template>
       <template v-if="overlay === '数据概览'">
@@ -923,7 +929,7 @@ async function upload(event: Event) {
         </p>
         <p>
           按 Ctrl / Command + K
-          搜索应用。工作流草稿保存后可发布独立版本。运行记录中的失败项可以带入原输入，确认后重新运行完整流程。
+          搜索应用。工作流草稿保存后可发布独立版本。失败或停止后可在会话中恢复未完成节点，也可修改输入后完整重跑。
         </p></template
       >
       <p class="error" role="alert" v-if="inputError">{{ inputError }}</p>

@@ -6,7 +6,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import static dev.flowmind.Domain.*;
@@ -16,43 +16,24 @@ import static dev.flowmind.Domain.*;
 class RunsApi {
     private final Engine engine;
     private final Workspace store;
-    private final JdbcTemplate db;
-    private final Map<UUID,Task> active = new ConcurrentHashMap<>();
+    private final WorkflowLog log;
+    private final Map<UUID,WorkflowTask> active = new ConcurrentHashMap<>();
 
-    RunsApi(Engine engine, Workspace store, JdbcTemplate db) {
-        this.db = db;
+    RunsApi(Engine engine, Workspace store, WorkflowLog log) {
+        this.log = log;
         this.engine = engine;
         this.store = store;
     }
 
-    record Question(String message, String appId, UUID threadId, UUID id, boolean published) {}
+    record Question(String message, String appId, UUID threadId, UUID id, boolean published, UUID resumeFrom) {
+        Question(String message,String appId,UUID threadId,UUID id,boolean published) {
+            this(message,appId,threadId,id,published,null);
+        }
+    }
 
     @GetMapping("/model")
     Engine.ModelInfo modelInfo() {
         return engine.modelInfo();
-    }
-
-    // Only interrupt during execution. Reserve the ID through the database commit.
-    private static final class Task {
-        private final String userId = Actor.current().id();
-        private Thread owner;
-        private boolean cancelled;
-
-        synchronized void begin() {
-            owner = Thread.currentThread();
-            if (cancelled) owner.interrupt();
-        }
-
-        synchronized void stop() {
-            cancelled = true;
-            if (owner != null) owner.interrupt();
-        }
-
-        synchronized boolean finish() {
-            owner = null;
-            Thread.interrupted();
-            return cancelled;
-        }
     }
 
     @PostMapping
@@ -87,30 +68,32 @@ class RunsApi {
     }
 
     private Run execute(Question question, HttpServletResponse stream) {
-        String input = required(question.message(),500,"输入");
-        var app = store.get(Objects.requireNonNullElse(question.appId(),"support"));
         var id = Objects.requireNonNullElseGet(question.id(), UUID::randomUUID);
-        String thread = Objects.requireNonNullElseGet(question.threadId(),UUID::randomUUID).toString();
-        var task = new Task();
+        var task = new WorkflowTask();
         if (active.putIfAbsent(id, task)!=null) throw bad("正在处理此请求");
         try {
-            if (db.queryForObject("select count(*) from runs where org_id=? and user_id=? and id=?", Integer.class,Actor.current().org(),Actor.current().id(),id.toString())>0)
-                throw bad("该请求已执行，请刷新查看运行记录");
-            Consumer<String> output = null;
-            if (stream != null) {
-                send(stream,"start",Map.of("id",id,"threadId",thread));
-                output = text -> send(stream,"delta",Map.of("text",text));
+            var attempt = log.begin(id.toString(),question);
+            String error = null;
+            try {
+                Consumer<String> output = null;
+                if (stream != null) {
+                    send(stream,"start",Map.of("id",id,"threadId",attempt.plan().threadId()));
+                    output = text -> send(stream,"delta",Map.of("text",text));
+                }
+                task.begin();
+                var history = attempt.plan().history().stream().map(store::history).toList();
+                engine.execute(attempt,history,output,task,()->{
+                    if (!task.stopped()) log.checkpoint(attempt);
+                });
+            } catch (RuntimeException unexpected) {
+                if (!task.stopped()) {
+                    LoggerFactory.getLogger(RunsApi.class).warn("Workflow {} interrupted ({})",id,
+                        unexpected.getClass().getSimpleName());
+                    error = "执行中断，请检查服务后从断点继续";
+                }
             }
-            task.begin();
-            Run result = engine.execute(id.toString(),thread,app,input,question.published(),output);
-            if (task.finish()) {
-                var answer = result.answer();
-                result = new Run(result.id(),result.appId(),thread,result.started(),result.elapsedMs(),input,
-                    new Answer("", answer.source(), answer.mode(), answer.steps(), answer.tokens()),
-                    "已停止",result.version());
-            }
-            store.save(result);
-            return result;
+            if (task.finish()) error = "已停止";
+            return log.complete(attempt,error);
         } finally {
             task.finish();
             active.remove(id);
@@ -120,9 +103,7 @@ class RunsApi {
     @DeleteMapping("/{id}")
     void stop(@PathVariable UUID id) {
         var task = active.get(id);
-        if (task != null && task.userId.equals(Actor.current().id())) {
-            task.stop();
-            engine.cancel(id);
-        }
+        if (task != null && task.actor.id().equals(Actor.current().id()) && task.actor.org().equals(Actor.current().org()))
+            task.stop().forEach(engine::cancel);
     }
 }

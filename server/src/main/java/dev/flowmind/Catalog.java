@@ -1,6 +1,7 @@
 package dev.flowmind;
 
 import java.util.List;
+import java.util.Map;
 import static dev.flowmind.Domain.*;
 
 final class Catalog {
@@ -23,7 +24,13 @@ final class Catalog {
             "本周工作进展\n{{input}}\n\n需协调事项：待补充\n下周计划：待补充"),
         app("mail","邮件分类助手","智能体","按主题关键词标记邮件优先级","Mail","blue","classify","紧急 故障 投诉 退款"),
         app("translate","多语言翻译","智能体","使用已配置的大模型翻译文本","Languages","purple","generate",
-            "把以下内容翻译成英文，只输出译文。")
+            "把以下内容翻译成英文，只输出译文。"),
+        new App("triage","客服咨询分流","工作流","并行整理咨询内容和判断优先级，再汇合为处理建议","Workflow","blue",false,
+            List.of(new Node("priority","condition","紧急 投诉 故障",List.of(),20,100),
+                new Node("summary","format","咨询内容：{{input}}",List.of(),270,0),
+                new Node("urgent","format","优先处理 · 请值班同事尽快核实",List.of("priority"),270,100,Map.of("priority",true)),
+                new Node("normal","format","常规处理 · 按接收顺序跟进",List.of("priority"),270,200,Map.of("priority",false)),
+                new Node("result","merge","",List.of("summary","urgent","normal"),530,100)),0,0,0)
     );
 
     static final List<Doc> DOCS = List.of(

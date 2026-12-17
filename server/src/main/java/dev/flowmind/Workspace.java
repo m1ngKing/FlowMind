@@ -86,25 +86,37 @@ class Workspace {
         return Arrays.asList(decode(graph, Node[].class));
     }
 
+    private static final String SELECT_RUNS = """
+        select r.*, a.parent_id, (a.state in ('FAILED','STOPPED') and not exists
+            (select 1 from workflow_attempts child where child.org_id=r.org_id and child.user_id=r.user_id
+            and child.parent_id=r.id)) as resumable
+        from runs r left join workflow_attempts a on a.org_id=r.org_id and a.user_id=r.user_id and a.id=r.id
+        where r.org_id=? and r.user_id=?
+        """;
+
     private final RowMapper<Run> runRow = (r,i) -> new Run(r.getString("id"), r.getString("app_id"),
         r.getString("thread_id"), r.getLong("started"), r.getLong("elapsed"), r.getString("message"),
-        decode(r.getString("result"), Answer.class), r.getString("failure"), r.getInt("version"));
+        decode(r.getString("result"), Answer.class), r.getString("failure"), r.getInt("version"),
+        r.getString("parent_id"),r.getBoolean("resumable"));
 
     List<Run> runs() {
-        return db.query("select * from runs where org_id=? and user_id=? order by started desc",runRow,current().org(),current().id());
+        return db.query(SELECT_RUNS+" order by r.started desc",runRow,current().org(),current().id());
     }
 
     List<Run> recent(String app, String thread) {
-        return db.query("""
-            select * from runs where org_id=? and user_id=? and app_id=? and thread_id=? and failure is null
-            order by started desc limit 4
+        return db.query(SELECT_RUNS+"""
+            and r.app_id=? and r.thread_id=? and r.failure is null
+            order by r.started desc limit 4
             """,runRow,current().org(),current().id(), app, thread).reversed();
     }
 
-    @Transactional
-    public void save(Run run) {
-        db.update("insert into runs values(?,?,?,?,?,?,?,?,?,?,?)",current().org(),current().id(),run.id(), run.appId(), run.threadId(),
+    Run history(String id) {
+        return db.queryForObject(SELECT_RUNS+" and r.id=? and r.failure is null",runRow,current().org(),current().id(),id);
+    }
+
+    void save(String org, String user, Run run) {
+        db.update("insert into runs values(?,?,?,?,?,?,?,?,?,?,?)",org,user,run.id(), run.appId(), run.threadId(),
             run.started(), run.elapsedMs(), run.message(), encode(run.answer()), run.error(), run.version());
-        db.update("update apps set updated=? where org_id=? and id=? and updated<?",run.started(),current().org(),run.appId(), run.started());
+        db.update("update apps set updated=? where org_id=? and id=? and updated<?",run.started(),org,run.appId(), run.started());
     }
 }

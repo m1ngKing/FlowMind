@@ -80,6 +80,8 @@ const examples = computed(() =>
   service.value
     ? ['查物流', '申请售后需要哪些材料？', '收到商品后多久可以退货？']
     : {
+        condition: ['紧急，付款后页面出现故障', '请问什么时候发货？'],
+        merge: [],
         support: ['收到商品后多久可以退货？', '什么时候发货？', '发票怎么开？'],
         stats: ['120, 350, 80, 245'],
         format: ['轻量通勤包，防泼水，可放 14 英寸电脑'],
@@ -117,11 +119,11 @@ onBeforeUnmount(() => {
   if (pending.value) void api('/runs/' + pending.value, 'DELETE').catch(() => {})
   controller?.abort()
 })
-async function submit() {
-  if (!input.value.trim() || pending.value) return
+async function submit(previous?: Run) {
+  if ((!previous && !input.value.trim()) || pending.value) return
   error.value = ''
   live.value = ''
-  submitted.value = input.value
+  submitted.value = previous?.message ?? input.value
   started.value = false
   stopping.value = false
   pending.value = crypto.randomUUID()
@@ -136,6 +138,7 @@ async function submit() {
         threadId: thread.value,
         appId: props.entry.id,
         published: published.value,
+        resumeFrom: previous?.id,
       },
       controller.signal,
       () => {
@@ -149,7 +152,7 @@ async function submit() {
       },
     )
     lastResult.value = run
-    if (!run.error) input.value = ''
+    if (!run.error && (!previous || input.value.trim() === previous.message)) input.value = ''
   } catch (e) {
     error.value =
       e instanceof TypeError || controller.signal.aborted
@@ -284,6 +287,14 @@ function saved(message: string) {
                 {{ r.error || r.answer.reply }}
               </div>
               <RunInfo :run="r" />
+              <div class="resume" v-if="r.resumable && !messages.some((m) => m.resumedFrom === r.id)">
+                <p>
+                  沿用原输入和当时的流程，复用成功节点。未完成的模型调用会重新发起。修改输入后请直接发送。
+                </p>
+                <button class="btn secondary" :disabled="!!pending" @click="submit(r)">
+                  {{ r.error === '已停止' ? '从断点继续' : '重试未完成节点' }}
+                </button>
+              </div>
               <TicketCard
                 v-if="r.answer.action?.tool === 'prepare_ticket' && r.answer.action.number"
                 :run-id="r.id"
@@ -318,7 +329,7 @@ function saved(message: string) {
             </div>
           </section>
         </div>
-        <form class="composer" @submit.prevent="submit">
+        <form class="composer" @submit.prevent="submit()">
           <p role="alert" class="error" v-if="error">{{ error }}</p>
           <textarea
             ref="composer"
@@ -328,8 +339,8 @@ function saved(message: string) {
             rows="3"
             aria-label="输入消息"
             placeholder="输入消息，按 Ctrl + Enter 发送"
-            @keydown.ctrl.enter.prevent="submit"
-            @keydown.meta.enter.prevent="submit"
+            @keydown.ctrl.enter.prevent="submit()"
+            @keydown.meta.enter.prevent="submit()"
           ></textarea>
           <div>
             <small>{{ input.length }} / 500</small>
@@ -349,3 +360,19 @@ function saved(message: string) {
     </div>
   </div>
 </template>
+<style scoped>
+.resume {
+  padding: 12px 14px;
+  background: var(--tint);
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+.resume p {
+  margin: 0 0 10px;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.resume button {
+  min-height: 44px;
+}
+</style>

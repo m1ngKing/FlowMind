@@ -1,7 +1,10 @@
 import type { Run } from './demo'
 import { headers, checkStatus } from './session'
 
-type Request = Pick<Run, 'id' | 'message' | 'appId' | 'threadId'> & { published: boolean }
+type Request = Pick<Run, 'id' | 'message' | 'appId' | 'threadId'> & {
+  published: boolean
+  resumeFrom?: string
+}
 
 // A transport chunk can end inside a Chinese character or an SSE event.
 export async function streamRun(

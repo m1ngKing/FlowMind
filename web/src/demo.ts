@@ -25,9 +25,19 @@ export const types = {
   stats: '数字统计',
   generate: '模型生成',
   classify: '邮件分类',
+  condition: '条件分支',
+  merge: '结果汇合',
 }
 export type Task = keyof typeof types
-export type FlowNode = { id: string; type: Task; config: string; after: string[]; x: number; y: number }
+export type FlowNode = {
+  id: string
+  type: Task
+  config: string
+  after: string[]
+  x: number
+  y: number
+  branches?: Record<string, boolean>
+}
 export type Entry = {
   id: string
   name: string
@@ -48,6 +58,8 @@ export type ServiceAction = { tool: string; number: string; product: string; rea
 export type Ticket = { number: string; orderNumber: string; reason: string; created: number }
 export type Run = {
   id: string
+  resumable?: boolean
+  resumedFrom?: string
   appId: string
   threadId: string
   message: string
@@ -62,7 +74,14 @@ export type Run = {
     action?: ServiceAction | null
     mode: 'local' | 'demo' | 'model' | 'agent'
     tokens: number | null
-    steps: { name: string; detail: string; elapsedMs: number }[]
+    steps: {
+      name: string
+      detail: string
+      elapsedMs: number
+      nodeId?: string
+      wave?: number
+      status?: 'success' | 'skipped' | 'failed' | 'reused' | 'stopped'
+    }[]
   }
 }
 export type Workspace = {
@@ -85,6 +104,8 @@ export function newNode(type: Task, i = 0): FlowNode {
       format: '{{input}}',
       generate: '请总结以下内容',
       classify: '紧急 投诉 退款',
+      condition: '紧急 投诉 故障',
+      merge: '',
       support: '',
       stats: '',
     }[type],

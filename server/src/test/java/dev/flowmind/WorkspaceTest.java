@@ -32,6 +32,8 @@ class WorkspaceTest {
     static final ObjectMapper json = new ObjectMapper();
     @Autowired MockMvc mvc;
     @Autowired Workspace store;
+    @Autowired WorkflowLog log;
+    static final java.util.concurrent.atomic.AtomicInteger failures = new java.util.concurrent.atomic.AtomicInteger();
     @Autowired JdbcTemplate db;
     private UsernamePasswordAuthenticationToken owner;
 
@@ -79,7 +81,8 @@ class WorkspaceTest {
                     }
                     return;
                 }
-                if (input.path("message").asText().equals("故障")) {
+                if (input.path("message").asText().equals("故障") ||
+                    (input.path("message").asText().equals("首次失败") && failures.getAndIncrement()==0)) {
                     exchange.sendResponseHeaders(503,-1);
                     return;
                 }
@@ -178,6 +181,69 @@ class WorkspaceTest {
             mvc.perform(post(path).with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(payload)).andExpect(status().isOk()).andExpect(jsonPath("$.orderNumber").value(number));
         mvc.perform(get("/api/tickets").with(authentication(owner))).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    private Run run(Object input,int statusCode) throws Exception {
+        var response = mvc.perform(post("/api/runs").with(authentication(owner)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(input)))
+            .andExpect(status().is(statusCode)).andReturn().getResponse();
+        asOwner();
+        return statusCode==400 ? null : json.readValue(response.getContentAsByteArray(),Run.class);
+    }
+
+    @Test void skipsInactiveBranchAndItsDescendants() throws Exception {
+        var graph = List.of(new Node("c","condition","紧急,故障",List.of(),0,0),
+            new Node("a","format","优先 {{input}}",List.of("c"),0,0,Map.of("c",true)),
+            new Node("b","stats","",List.of("c"),0,0,Map.of("c",false)),
+            new Node("d","format","普通 {{input}}",List.of("b"),0,0),
+            new Node("e","merge","",List.of("a","d"),0,0));
+        db.update("update apps set graph=? where org_id=? and id='sales'",store.encode(graph),Actor.current().org());
+        var hit = run(Map.of("appId","sales","message","故障"),200);
+        assertEquals("优先 故障",hit.answer().reply());
+        assertEquals(2,hit.answer().steps().stream().filter(s->"skipped".equals(s.status())).count());
+        var miss = run(Map.of("appId","sales","message","1,2"),200);
+        assertTrue(miss.answer().reply().startsWith("普通 共 2 项"));
+    }
+
+    @Test void retryOnlyFailedNodesWithOriginalPublishedVersion() throws Exception {
+        failures.set(0);
+        String org = Actor.current().org();
+        var graph = List.of(new Node("a","format","原始输出",List.of(),0,0),
+            new Node("b","generate","概括",List.of(),0,0),
+            new Node("end","merge","",List.of("a","b"),0,0));
+        db.update("update apps set graph=? where org_id=? and id='sales'",store.encode(graph),org);
+        store.publish("sales");
+        var failed = run(Map.of("appId","sales","message","首次失败","published",true),502);
+        assertTrue(failed.resumable());
+        db.update("update apps set graph=? where org_id=? and id='sales'",store.encode(store.get("report").nodes()),org);
+        store.publish("sales");
+        run(Map.of("resumeFrom",failed.id(),"message","篡改"),400);
+        var request = Map.of("resumeFrom",failed.id());
+        var resumed = run(request,200);
+        assertEquals(1,resumed.version());
+        assertEquals("原始输出\n新会话",resumed.answer().reply());
+        assertEquals("reused",resumed.answer().steps().getFirst().status());
+        assertEquals(failed.id(),resumed.resumedFrom());
+        assertFalse(store.runs().stream().anyMatch(Run::resumable));
+        run(request,400);
+        run(Map.of("resumeFrom",resumed.id()),400);
+        assertEquals(2,failures.get());
+    }
+
+    @Test void startupRecoversCheckpointWithoutReplayingCompletedNodes() throws Exception {
+        var attempt = log.begin(uuid(),new RunsApi.Question("故障","triage",null,null,false));
+        attempt.results().put("summary",new Outcome(new Answer("保存的结果","","local",List.of(),12),null,null,
+            new Step("文本模板","保存的结果",10,"summary","success",1)));
+        log.checkpoint(attempt);
+        log.recoverInterrupted();
+        log.recoverInterrupted();
+        var interrupted = store.runs().getFirst();
+        assertEquals("已停止",interrupted.error());
+        assertTrue(interrupted.resumable());
+        var resumed = run(Map.of("resumeFrom",interrupted.id()),200);
+        assertTrue(resumed.answer().reply().startsWith("保存的结果\n优先处理"));
+        assertEquals(0,resumed.answer().tokens());
+        assertEquals(2,store.runs().size());
     }
 
     @Test void publishedGraphSurvivesDraftChanges() throws Exception {
