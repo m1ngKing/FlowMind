@@ -33,7 +33,9 @@ npm.cmd --prefix web ci
 
 ## Docker Compose 独立环境
 
-安装 Node.js 24 和支持 Linux 容器的 Docker Compose V2。在仓库根目录运行 `node scripts/compose.mjs check` 检查配置，运行 `node scripts/compose.mjs up` 构建服务并自动创建测试企业、执行客服验收。入口为 [15173 工作台](http://127.0.0.1:15173/)，使用独立数据卷和规则模式。运行 `node scripts/compose.mjs down` 停止并保留数据。当前已通过配置检查，容器实跑待验证。
+安装 Node.js 24 和带 Compose 的 Docker，启动 Linux 引擎。从仓库根目录运行 `node scripts/compose.mjs up`，首次构建需要联网。六个服务启动后会创建测试企业并执行客服验收。打开 [15173 工作台](http://127.0.0.1:15173/) 创建自己的企业空间。容器默认使用规则模式，账号和数据独立于 5173 开发环境。
+
+已有镜像时，运行 `node scripts/compose.mjs start` 可直接启动，不拉取镜像或写入测试数据。代码变化后请重新运行 `up`。使用 `node scripts/compose.mjs test` 重跑验收，使用 `node scripts/compose.mjs down` 停止并保留数据。详见[部署与验收记录](docs/learning/09-operations.md)。
 
 ## 第一次登录
 

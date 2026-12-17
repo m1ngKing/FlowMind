@@ -12,7 +12,7 @@
 - [ ] 规划业务模块、数据表与页面原型
 - [ ] 确定首个可演示版本的范围
 
-## 01　项目基础与首次联调（进行中）
+## 01　项目基础与首次联调（本机版已验证）
 
 - [x] 创建 Git 仓库，划分 server、ai、web 目录
 - [x] 用 Java 21 和 Maven 打包 Spring Boot 服务
@@ -22,7 +22,7 @@
 - [x] 实现[工作台交互原型](design-system/flowmind/pages/dashboard.md)，在桌面和窄屏验证应用草稿、搜索、收藏及演示运行记录
 - [x] 验证开发环境可打包 Java、运行 Python 单元测试并编译 Vue 示例模板
 - [x] 验证 Docker 和 Compose 客户端版本命令
-- [ ] 首次启动 Docker Desktop 后验证容器引擎可用
+- [x] 启动 Docker Desktop，验证 WSL 2 下的 Linux 引擎并运行项目容器
 - [x] [验证 Java 调用 Python，检查命中条款、未命中、空输入和服务异常](https://github.com/m1ngKing/FlowMind/issues/2)
 - [x] 完成 Vue 问答页，展示答复、条款来源和执行步骤
 - [x] 完成[首次客服联调](docs/learning/02-workspace.md)，在独立文件库验证重启后继续追问
@@ -89,13 +89,15 @@
 - [x] 在[工单中心](design-system/flowmind/pages/desk.md)接单、退回队列、回复办结，提交人可在原会话查看结果
 - [x] 验证跨企业隔离、角色限制、并发接单、旧工单私密迁移与本人主动转交
 
-## 09　工程化与部署（进行中）
+## 09　工程化与部署（本机 Docker 部署已完成）
 
 - [x] 用 RabbitMQ 异步投递工单办结通知，验证断连补发、重复消费与死信处理
 - [x] 记录运行与节点耗时、模型用量及异常，验证监控鉴权和通知权限
 - [x] 在本机千问与规则模式下跑通客服验收脚本，验证桌面和手机端从通知定位工单
 - [x] 编写[六服务部署脚本](docs/learning/09-operations.md)，通过 Docker Compose 配置校验
-- [ ] 用 Docker Compose 部署并验证完整客服流程
+- [x] 用 Docker Compose 启动六个服务，验证客服流程、RabbitMQ 消费者、访问权限和通知已读
+- [x] 在浏览器通过 Nginx 上传知识文档，验证 BGE 检索、SSE 响应及原文引用
+- [x] 使用本地镜像重新启动，核对持久化数据并复跑客服验收
 
 ## 10　业务扩展（待开始）
 

@@ -42,7 +42,7 @@ $response.Content -split "`n" | Select-String '^flowmind_'
 
 ## Docker Compose 独立验收
 
-准备 Node.js 24、Docker Linux 引擎和 Compose V2。Windows 使用 WSL 2 时先确认 `docker info` 能返回服务端信息。如果出现 `HCS_E_HYPERV_NOT_INSTALLED`，请检查 Windows 虚拟机监控程序是否已加载，恢复 Docker Desktop 引擎后再运行启动命令。
+准备 Node.js 24、Docker Linux 引擎和 Compose。Windows 使用 WSL 2 时先确认 `docker info` 能返回服务端信息。如果出现 `HCS_E_HYPERV_NOT_INSTALLED`，用 PowerShell 执行 `(Get-CimInstance Win32_ComputerSystem).HypervisorPresent` 检查虚拟机监控程序是否已加载。本机曾因启动项 `hypervisorlaunchtype` 被设为 `Off` 而无法创建虚拟机。按[微软 WSL 故障排查指南](https://learn.microsoft.com/zh-cn/windows/wsl/troubleshooting)恢复为 `Auto` 并重启 Windows 后，检查结果为 `True`，Docker Desktop 成功启动。
 
 ```powershell
 node scripts/compose.mjs check
@@ -52,11 +52,19 @@ node scripts/compose.mjs up
 - `check` 首次生成 `.flowmind/private/compose.env` 并校验配置。已有数据卷时请保留对应凭据。配置检查通过只说明 Compose 文件可解析。
 - `up` 构建并等待服务就绪，再执行 [客服验收脚本](../../scripts/smoke.mjs)。Nginx 提供 Vue 静态文件并转发 API，关闭代理缓冲以支持流式响应。仅开放 [本机 15173](http://127.0.0.1:15173/)。Java、FastAPI、PostgreSQL 与 pgvector、Redis、RabbitMQ 均留在容器网络，监控端点也只在内部可用。
 - FastAPI 默认使用规则模式。需要上传文档时，在首次启动前将 `FLOWMIND_EMBED_DIR` 指向包含 `tokenizer.json` 和 `model_quantized.onnx` 的 [BGE 模型目录](05-rag.md)。脚本复制缺少的文件并只读挂载。
-- `node scripts/compose.mjs test` 可再次验收。每次都会创建一个测试企业、两个账号及示例业务数据，保留以便排查。只在专用测试环境执行，避免向日常工作台写入样例。
+- `node scripts/compose.mjs start` 使用已有镜像，等待服务就绪，跳过构建、拉取和客服测试。适用于平时启动或镜像仓库暂时不可达时恢复服务。必须保留原来的配置和镜像。此命令不会应用新的应用代码。
+- `node scripts/compose.mjs test` 可再次验收。`up` 和 `test` 每次都会创建一个测试企业、两个账号及示例业务数据，保留以便排查。请只在专用测试环境执行。
 - `node scripts/compose.mjs down` 停止并移除容器，保留数据库、Redis 和 RabbitMQ 的命名卷。
 
-验收脚本覆盖知识问答、订单、MCP、转人工、并发确认、角色权限、接单、回复、通知去重和已读。排查时可用 `docker compose --env-file .flowmind/private/compose.env ps` 查看服务状态。
+自动验收先核对六个服务和 Web 端口，再检查首页和健康接口返回 200、未登录访问通知返回 401、通过 Nginx 访问监控返回 404。随后覆盖知识问答、订单、MCP、转人工、并发确认、角色权限、接单、回复、通知去重和已读，并检查工单队列有活跃消费者。排查时可用 `docker compose --env-file .flowmind/private/compose.env ps` 查看服务状态。
 
 ## 本阶段实测范围
 
-Windows 独立测试库在本机千问和规则模式下均跑通客服脚本。另行模拟队列断连，两次发送失败后第三次成功。重放两条重复消息没有新增通知，格式错误的消息进入死信队列。Compose 配置检查通过，容器构建及容器内客服流程仍待 Docker 引擎恢复后验证。
+Windows 独立测试库在本机千问和规则模式下均跑通客服脚本。另行模拟队列断连，两次发送失败后第三次成功。重放两条重复消息没有新增通知，格式错误的消息进入死信队列。
+
+Docker Desktop 的 Linux 引擎 29.10.2 与 Compose 5.8.1 完成以下验收。
+
+- 全新构建中 Java 20 项测试通过，Python 依赖检查及前端构建通过。Flyway 在独立数据库完成 V1 至 V6 迁移。六个服务启动后，完整客服流程通过。
+- 在 Edge 中通过 15173 上传[会员积分示例](../examples/membership.md)。BGE 和 pgvector 检索命中原文，回答包含“十八个月”和一条引用。规则模式通过 SSE 返回开始与结束事件，本次未验证容器内大模型逐字生成。
+- 停止六个服务后，联网重建时曾遇到 Docker Hub 超时。用 `start` 从本地镜像恢复，核对账号、知识文档、分块、已办结工单和已读记录数量均未变化。再次执行 `test` 通过。
+- 重试联网构建成功。首次部署、重启后复测和重新构建共完成三轮客服验收，数据库中有 3 张已办结工单和 3 条已读通知。容器内部使用独立密钥读取监控返回 200，Web 入口访问监控返回 404。

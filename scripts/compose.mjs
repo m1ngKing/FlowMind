@@ -1,5 +1,6 @@
 // Node 22+. Run from any directory. Credentials and model copies stay outside all build contexts.
 import { randomBytes } from 'node:crypto'
+import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, writeFileSync, copyFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -7,11 +8,11 @@ import { spawnSync } from 'node:child_process'
 const root = fileURLToPath(new URL('../', import.meta.url))
 process.chdir(root)
 const action = process.argv[2] ?? 'check'
-if(!['check','up','test','down'].includes(action)) throw Error('Use check, up, test or down')
+if(!['check','up','start','test','down'].includes(action)) throw Error('Use check, up, start, test or down')
 const file = '.flowmind/private/compose.env'
 mkdirSync('.flowmind/private',{recursive:true,mode:0o700})
 if(!existsSync(file)){
-  if(action==='down') throw Error('Missing compose.env')
+  if(!['check','up'].includes(action)) throw Error('Missing compose.env. Restore the original credentials.')
   const keys=['PG_ADMIN_PASSWORD','PG_APP_PASSWORD','REDIS_PASSWORD','RABBIT_PASSWORD','JWT_KEY','METRICS_KEY']
   writeFileSync(file,keys.map(k=>k+'='+randomBytes(32).toString('hex')).join('\n')+'\n',{flag:'wx',mode:0o600})
 }
@@ -25,24 +26,55 @@ if(action==='up'){
     if(!existsSync(target)) console.warn('Optional document embedding file unavailable: '+name)
   }
 }
-function run(bin,args){
-  const cmd=spawnSync(bin,args,{stdio:'inherit',timeout:bin==='docker' && args[0]==='info'?30000:undefined})
+function run(bin,args,capture=false){
+  const cmd=spawnSync(bin,args,{
+    stdio:capture?['ignore','pipe','inherit']:'inherit',
+    encoding:'utf8',
+    timeout:capture?45000:bin==='docker' && args[0]==='info'?30000:undefined
+  })
   if(cmd.error?.code==='ETIMEDOUT'){
-    console.error('Docker engine not responding. Check Docker Desktop and WSL, then retry. No container was changed.')
+    console.error('Docker command timed out. Check Docker Desktop and service status, then retry.')
     process.exit(1)
   }
   if(cmd.error) throw cmd.error
   if(cmd.status!==0) process.exit(cmd.status??1)
+  return cmd.stdout?.trim()
 }
-const compose=(...args)=>run('docker',['compose','--env-file',file,...args])
+const prefix=['compose','--env-file',file]
+const compose=(...args)=>run('docker',[...prefix,...args])
+const readCompose=(...args)=>run('docker',[...prefix,...args],true)
+
+async function verifyDeployment(){
+  const running=readCompose('ps','--services','--status','running')
+  assert.deepEqual(running.split(/\s+/).sort(),['ai','postgres','rabbit','redis','server','web'])
+  // Check the port belongs to this project before creating test accounts.
+  const address=readCompose('port','web','8080')
+  assert.equal(address,'127.0.0.1:15173')
+  const origin='http://'+address
+  for(const [path,status] of [
+    ['/',200],['/api/health',200],['/api/notifications/tickets',401],['/actuator/prometheus',404]
+  ]){
+    const res=await fetch(origin+path,{redirect:'manual',signal:AbortSignal.timeout(10000)})
+    await res.body?.cancel()
+    assert.equal(res.status,status,path+' expected HTTP '+status+', got '+res.status)
+  }
+  console.log('OK: six running services, loopback web port and API access checks')
+  run(process.execPath,['scripts/smoke.mjs',origin])
+  const queues=readCompose('exec','-T','rabbit','rabbitmqctl','-q','list_queues','name','consumers')
+  assert.match(queues,/^flowmind\.ticket\.resolved\.v1\s+[1-9]\d*\s*$/m,'Missing ticket notification consumer')
+  console.log('OK: RabbitMQ ticket notification consumer is connected')
+}
 compose('config','--quiet')
 console.log('Compose configuration valid')
 if(action!=='check'){
   run('docker',['info','--format','Engine {{.ServerVersion}}'])
   if(action==='down') compose('down')
-  if(action==='up') compose('up','-d','--build','--wait','--wait-timeout','300')
+  if(action==='up'||action==='start'){
+    const build=action==='up'?['--build']:['--no-build','--pull','never']
+    compose('up','-d',...build,'--wait','--wait-timeout','300')
+  }
   if(action==='up'||action==='test'){
     compose('ps')
-    run(process.execPath,['scripts/smoke.mjs','http://127.0.0.1:15173'])
+    await verifyDeployment()
   }
 }
