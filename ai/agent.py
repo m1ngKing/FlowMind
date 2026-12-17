@@ -50,9 +50,15 @@ def classify(state: State):
     order = re.search(r"FM[0-9A-F]{8}(?![a-zA-Z0-9])", text, re.I)
     hint = "knowledge"
     options = []
-    if (re.search("不要|不想|别帮|取消|不用|暂不", text) and re.search("工单|售后|退货|退款", text)) or (
-            q.previous == "prepare_ticket" and re.fullmatch(r"(算了|先不办了|取消|不用了|不需要了)[。！]*", text)):
+    if (re.search("不要|不想|别帮|取消|不用|暂不|不需要", text) and re.search("工单|售后|退货|退款|人工|真人", text)) or (
+            q.previous in ("prepare_ticket", "handoff", "review_order") and re.fullmatch(r"(算了|先不办了|取消|不用了|不需要了)[。！]*", text)):
         return {"tool": "dismiss", "method": "取消意向", "tokens": 0, "allowed": []}
+    if re.search(r"转.{0,3}人工|人工(客服|服务|核实|处理|复核)|真人客服|找人工|^人工[！。]?$", text) and not re.search("转人工.{0,6}(材料|资料|流程)|(?:怎么|如何).{0,4}转人工", text):
+        return {"tool": "handoff", "method": "请求人工核实", "tokens": 0, "allowed": []}
+    if ((q.number or order or re.search("我的订单|这单|这笔订单", text)) and
+            re.search("能.{0,4}退|可以.{0,4}退|符合.{0,5}退|退货资格", text)) or (
+            order and q.previous == "review_order" and re.fullmatch(r"(?:订单号?[是为：:]?)?FM[0-9A-F]{8}[。！]?", text, re.I)):
+        return {"tool": "review_order", "method": "订单退货资格待核实", "tokens": 0, "allowed": []}
     if re.search(r"(?:售后|工单|转人工).{0,9}(?:材料|资料|准备|流程|怎么|如何)|(?:怎么|如何).{0,6}(?:申请售后|提交工单)|人工客服|转人工", text):
         hint = "service_guide"
     elif q.previous == "prepare_ticket" and re.search("材料|资料|要准备", text):

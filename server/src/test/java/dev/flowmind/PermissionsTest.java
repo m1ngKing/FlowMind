@@ -103,6 +103,8 @@ class PermissionsTest {
         mvc.perform(body(post("/api/auth/register"),wrong)).andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error").value("邀请已失效或已使用"));
         mvc.perform(get("/api/team").cookie(member.cookie)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/desk/tickets").cookie(member.cookie)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/desk/tickets/other/claim").cookie(member.cookie).with(csrf())).andExpect(status().isForbidden());
         mvc.perform(delete("/api/knowledge/files/other").cookie(member.cookie).with(csrf())).andExpect(status().isForbidden());
         mvc.perform(post("/api/knowledge/files").cookie(member.cookie).with(csrf())).andExpect(status().isForbidden());
         mvc.perform(get("/api/knowledge/files").cookie(member.cookie)).andExpect(status().isOk());

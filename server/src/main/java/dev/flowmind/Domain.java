@@ -25,7 +25,9 @@ final class Domain {
         }
     }
     record Evidence(String filename,int part,int page,int start,int end,String body,double score) {}
-    record Action(String tool,String number,String product,String reason) {}
+    record Action(String tool,String number,String product,String reason,String basis) {
+        Action(String tool,String number,String product,String reason) { this(tool,number,product,reason,""); }
+    }
     record Answer(String reply, String source, String mode, List<Step> steps, Integer tokens, List<Evidence> evidence, Action action) {
         Answer(String reply,String source,String mode,List<Step> steps,Integer tokens,List<Evidence> evidence) {
             this(reply,source,mode,steps,tokens,evidence,null);

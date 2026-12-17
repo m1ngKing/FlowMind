@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { CheckCircle2, ClipboardList } from 'lucide-vue-next'
-import { api, stamp, type ServiceAction, type Ticket } from './demo'
+import { api, stamp, ticketState, type ServiceAction, type Ticket } from './demo'
 import { editable } from './session'
 const props = defineProps<{
   runId: string
@@ -10,7 +10,7 @@ const props = defineProps<{
   latest: boolean
   disabled: boolean
 }>()
-const emit = defineEmits<{ created: [ticket: Ticket] }>()
+const emit = defineEmits<{ created: [ticket: Ticket]; refresh: [] }>()
 const reason = ref(props.action.reason)
 const busy = ref(false),
   error = ref('')
@@ -21,6 +21,7 @@ async function confirmTicket() {
   try {
     const result = await api<Ticket>('/tickets/' + props.runId + '/confirm', 'POST', {
       confirmed: true,
+      share: true,
       reason: reason.value.trim(),
     })
     emit('created', result)
@@ -33,13 +34,22 @@ async function confirmTicket() {
 </script>
 <template>
   <div v-if="ticket" role="status" class="receipt">
-    <strong><CheckCircle2 :size="17" />已记录本地工单 · {{ ticket.number }}</strong>
+    <strong><CheckCircle2 :size="17" />{{ ticketState[ticket.state] }} · {{ ticket.number }}</strong>
     <p>{{ ticket.reason }}</p>
-    <small>{{ ticket.orderNumber }} · {{ stamp(ticket.created) }} · 不会自动退款或联系商家</small>
+    <small
+      >{{ ticket.orderNumber || '一般咨询' }} · {{ stamp(ticket.updated) }}
+      {{ ticket.handler ? ' · ' + ticket.handler : '' }}</small
+    >
+    <p v-if="ticket.reply"><b>客服回复</b><br />{{ ticket.reply }}</p>
+    <small v-else-if="ticket.state === 'LOCAL'"
+      >旧工单仅本人可见。可在「工单中心」的「我的工单」确认转交。</small
+    >
+    <button v-else class="link btn" :disabled="disabled" @click="emit('refresh')">刷新处理进度</button>
   </div>
   <form v-else-if="latest && editable" class="ticket-card" @submit.prevent="confirmTicket">
-    <strong><ClipboardList :size="18" />确认售后申请</strong>
-    <p>{{ action.product }} · {{ action.number }}</p>
+    <strong><ClipboardList :size="18" />确认转交企业客服</strong>
+    <p v-if="action.number">{{ action.product }} · {{ action.number }}</p>
+    <p v-if="action.basis">检索记录 · {{ action.basis }}</p>
     <label
       >申请说明<textarea
         v-model="reason"
@@ -50,10 +60,14 @@ async function confirmTicket() {
         placeholder="请写明遇到的问题和处理诉求"
       />
     </label>
-    <small>仅在本机创建工单。每笔示例订单保留一张，重复确认会返回已有工单。</small>
+    <small
+      >确认后，本企业所有者和管理员可见你的显示名、说明、关联订单号与商品、上方检索记录。不会分享完整对话或自动退款。{{
+        action.number ? '每笔订单限一张工单。' : '一般咨询每个会话限一张，新问题请新建会话。'
+      }}</small
+    >
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <button class="primary btn" :disabled="busy || disabled || !reason.trim()">
-      {{ busy ? '正在提交…' : '确认创建工单' }}
+      {{ busy ? '正在提交…' : '确认提交工单' }}
     </button>
   </form>
 </template>
@@ -66,6 +80,7 @@ async function confirmTicket() {
   border: 1px solid var(--line);
   background: #f6fafb;
   margin-bottom: 16px;
+  overflow-wrap: anywhere;
 }
 strong {
   display: flex;
@@ -83,6 +98,11 @@ small {
   font-size: 13px;
 }
 textarea {
+  font: inherit;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  line-height: 1.6;
   display: block;
   resize: vertical;
   width: 100%;

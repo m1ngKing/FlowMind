@@ -41,7 +41,7 @@ function draft(text: string) {
       <h2 id="order-title">我的示例订单</h2>
       <button type="button" class="icon" aria-label="关闭订单" @click="dialog?.close()"><X /></button>
     </div>
-    <p>仅本人可见。选择操作后会填入对话框，由你发送。这里的订单、物流和工单均为本机演示。</p>
+    <p>选择操作后会填入对话框，由你发送。订单和物流为本机示例，确认提交的工单会进入企业客服队列。</p>
     <p v-if="busy" role="status">正在读取订单…</p>
     <div v-else-if="error" role="alert" class="error">
       {{ error }} <button class="link" @click="load()">重试</button>
@@ -74,7 +74,7 @@ function draft(text: string) {
       </div>
       <template v-for="t in tickets" :key="t.number"
         ><p v-if="t.orderNumber === o.number" class="ticket-info">
-          本地工单 {{ t.number }} · 已记录于 {{ stamp(t.created) }}<br />{{ t.reason }}
+          工单 {{ t.number }} · 已记录于 {{ stamp(t.created) }}<br />{{ t.reason }}
         </p></template
       >
     </article>

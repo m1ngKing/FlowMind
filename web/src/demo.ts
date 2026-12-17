@@ -54,8 +54,34 @@ export type Entry = {
 export type Doc = { id: string; title: string; body: string; keywords: string }
 export type Part = { part: number; page: number; start: number; end: number; body: string }
 export type Evidence = Part & { filename: string; score: number }
-export type ServiceAction = { tool: string; number: string; product: string; reason: string }
-export type Ticket = { number: string; orderNumber: string; reason: string; created: number }
+export type ServiceAction = {
+  tool: string
+  number: string
+  product: string
+  reason: string
+  basis?: string
+}
+export const ticketState = {
+  LOCAL: '仅本人可见',
+  WAITING: '待接单',
+  ACTIVE: '处理中',
+  RESOLVED: '已办结',
+}
+export type Ticket = {
+  number: string
+  orderNumber: string | null
+  reason: string
+  created: number
+  updated: number
+  state: keyof typeof ticketState
+  requester: string
+  handler: string | null
+  assignedToMe: boolean
+  basis: string
+  product: string | null
+  reply: string | null
+  threadId: string | null
+}
 export type Run = {
   id: string
   resumable?: boolean

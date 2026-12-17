@@ -56,7 +56,8 @@ class WorkspaceTest {
             try(exchange) {
                 var input=json.readTree(exchange.getRequestBody());
                 String text=input.path("message").asText();
-                String tool=text.contains("物流")?"track_shipment":text.contains("售后")?"prepare_ticket":
+                String tool=text.contains("人工")?"handoff":text.contains("能退吗")?"review_order":
+                    text.contains("物流")?"track_shipment":text.contains("售后")?"prepare_ticket":
                     text.startsWith("FM")?input.path("previous").asText():"knowledge";
                 var bytes=json.writeValueAsBytes(Map.of("tool",tool,"method","test","tokens",0));
                 exchange.getResponseHeaders().set("Content-Type","application/json");
@@ -88,7 +89,8 @@ class WorkspaceTest {
                 }
                 String result = input.path("previous").asText();
                 if (result.isEmpty()) result = "新会话";
-                var bytes = json.writeValueAsBytes(new Answer(result,"退货条款","demo",List.of(),0));
+                String source=input.path("message").asText().equals("未知政策")?"":"退货条款";
+                var bytes = json.writeValueAsBytes(new Answer(result,source,"demo",List.of(),0));
                 exchange.getResponseHeaders().set("Content-Type","application/json");
                 exchange.sendResponseHeaders(200,bytes.length);
                 exchange.getResponseBody().write(bytes);
@@ -244,6 +246,67 @@ class WorkspaceTest {
         assertTrue(resumed.answer().reply().startsWith("保存的结果\n优先处理"));
         assertEquals(0,resumed.answer().tokens());
         assertEquals(2,store.runs().size());
+    }
+
+    @Test void noEvidenceNeedsConsentThenCreatesOneGeneralTicket() throws Exception {
+        var thread=UUID.randomUUID();
+        var draft=ask("未知政策",thread,200);
+        assertEquals("handoff",draft.answer().action().tool());
+        String path="/api/tickets/"+draft.id()+"/confirm";
+        mvc.perform(post(path).with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsBytes(Map.of("confirmed",true,"reason","问题")))).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/desk/tickets").with(authentication(owner))).andExpect(jsonPath("$").isEmpty());
+        String number=confirm(draft);
+        var again=ask("转人工",thread,200);
+        assertEquals(number,confirm(again));
+        mvc.perform(get("/api/desk/tickets").with(authentication(owner))).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].state").value("WAITING")).andExpect(jsonPath("$[0].basis").value("未命中知识库"));
+    }
+
+    private String confirm(Run draft) throws Exception {
+        var response=mvc.perform(post("/api/tickets/"+draft.id()+"/confirm").with(authentication(owner)).with(csrf())
+            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(
+                Map.of("confirmed",true,"share",true,"reason","请帮我核实")))).andExpect(status().isOk())
+            .andReturn().getResponse();
+        return json.readTree(response.getContentAsByteArray()).get("number").asText();
+    }
+
+    @Test void policyAndOrderReviewReachDeskAndReplyComesBack() throws Exception {
+        var thread=UUID.randomUUID();
+        var data=mvc.perform(post("/api/orders/examples").with(authentication(owner)).with(csrf()))
+            .andReturn().getResponse();
+        String order=json.readTree(data.getContentAsByteArray()).get(0).get("number").asText();
+        assertNull(ask("退货政策",thread,200).answer().action());
+        assertTrue(ask("我的订单能退吗",thread,200).answer().action().number().isBlank());
+        var draft=ask(order,thread,200);
+        assertEquals("退货条款",draft.answer().action().basis());
+        assertTrue(draft.answer().reply().contains("无法判定"));
+        String number=confirm(draft), path="/api/desk/tickets/"+number;
+        assertEquals(number,confirm(ask("转人工",thread,200)));
+        mvc.perform(post(path+"/claim").with(authentication(owner)).with(csrf())).andExpect(status().isOk());
+        mvc.perform(post(path+"/claim").with(authentication(owner)).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(post(path+"/resolve").with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsBytes(Map.of("reply","请核对签收日期")))).andExpect(status().isOk());
+        mvc.perform(get("/api/tickets").with(authentication(owner))).andExpect(jsonPath("$[0].state").value("RESOLVED"))
+            .andExpect(jsonPath("$[0].reply").value("请核对签收日期"));
+    }
+
+    @Test void onlyExplicitShareExposesLegacyOrderTicket() throws Exception {
+        var data=mvc.perform(post("/api/orders/examples").with(authentication(owner)).with(csrf()))
+            .andReturn().getResponse();
+        var number=json.readTree(data.getContentAsByteArray()).get(0).get("number").asText();
+        var draft=ask("申请售后 "+number,UUID.randomUUID(),200);
+        var ticket=mvc.perform(post("/api/tickets/"+draft.id()+"/confirm").with(authentication(owner)).with(csrf())
+            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(Map.of("confirmed",true,"reason","核实"))))
+            .andExpect(jsonPath("$.state").value("LOCAL")).andReturn().getResponse();
+        var path="/api/tickets/"+json.readTree(ticket.getContentAsByteArray()).get("number").asText()+"/share";
+        mvc.perform(get("/api/desk/tickets").with(authentication(owner))).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(post(path).with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content("{}")).andExpect(status().isBadRequest());
+        for(int i=0;i<2;i++)
+            mvc.perform(post(path).with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"confirmed\":true}")).andExpect(jsonPath("$.state").value("WAITING"));
+        mvc.perform(get("/api/desk/tickets").with(authentication(owner))).andExpect(jsonPath("$.length()").value(1));
     }
 
     @Test void publishedGraphSurvivesDraftChanges() throws Exception {

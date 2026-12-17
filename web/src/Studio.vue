@@ -33,8 +33,18 @@ async function loadTickets() {
   }
 }
 onMounted(() => {
-  if (props.entry.id === 'support') void loadTickets()
+  if (props.entry.id === 'support') {
+    void loadTickets()
+    window.addEventListener('focus', loadTickets)
+  }
 })
+onBeforeUnmount(() => window.removeEventListener('focus', loadTickets))
+function ticketFor(r: Run) {
+  const number = r.answer.action?.number
+  return tickets.value.find((t) =>
+    number ? t.orderNumber === number : !t.orderNumber && t.threadId === r.threadId,
+  )
+}
 function acceptTicket(ticket: Ticket) {
   tickets.value = [ticket, ...tickets.value.filter((t) => t.number !== ticket.number)]
   bottom()
@@ -78,7 +88,7 @@ const sessions = computed(() => {
 })
 const examples = computed(() =>
   service.value
-    ? ['查物流', '申请售后需要哪些材料？', '收到商品后多久可以退货？']
+    ? ['查物流', '申请售后需要哪些材料？', '收到商品后多久可以退货？', '转人工']
     : {
         condition: ['紧急，付款后页面出现故障', '请问什么时候发货？'],
         merge: [],
@@ -218,7 +228,11 @@ function saved(message: string) {
             v-if="service"
             :tickets="tickets"
             :disabled="!!pending"
-            :waiting="!!messages.at(-1)?.answer.action && !messages.at(-1)?.answer.action?.number"
+            :waiting="
+              !!messages.at(-1)?.answer.action &&
+              !messages.at(-1)?.answer.action?.number &&
+              messages.at(-1)?.answer.action?.tool !== 'handoff'
+            "
             @draft="fillDraft"
             @refresh="loadTickets"
           />
@@ -269,7 +283,7 @@ function saved(message: string) {
             <p>
               {{
                 service
-                  ? '查政策、跟踪示例订单，或确认后创建本地售后工单。'
+                  ? '查询政策与示例订单，或确认后交给企业客服核实。'
                   : entry.summary || '输入内容，试运行你的应用。'
               }}
             </p>
@@ -296,13 +310,19 @@ function saved(message: string) {
                 </button>
               </div>
               <TicketCard
-                v-if="r.answer.action?.tool === 'prepare_ticket' && r.answer.action.number"
+                v-if="
+                  r.answer.action &&
+                  (r.answer.action.tool === 'handoff' ||
+                    (['prepare_ticket', 'review_order'].includes(r.answer.action.tool) &&
+                      r.answer.action.number))
+                "
                 :run-id="r.id"
                 :action="r.answer.action"
-                :ticket="tickets.find((t) => t.orderNumber === r.answer.action?.number)"
+                :ticket="ticketFor(r)"
                 :latest="messages.at(-1)?.id === r.id"
                 :disabled="!!pending || ticketError || loadingTickets"
                 @created="acceptTicket"
+                @refresh="loadTickets"
               />
               <button
                 v-else-if="r.answer.action?.number && messages.at(-1)?.id === r.id && editable"

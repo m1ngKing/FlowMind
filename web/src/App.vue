@@ -17,6 +17,7 @@ import {
   Ellipsis,
   FileText,
   History,
+  Headset,
   Layers,
   LayoutDashboard,
   LayoutTemplate,
@@ -53,6 +54,7 @@ import {
 import RunInfo from './RunInfo.vue'
 import Studio from './Studio.vue'
 import Team from './Team.vue'
+import Desk from './Desk.vue'
 import Library from './Library.vue'
 import { roles, user, editable, manager, resetSession } from './session'
 import './workspace.css'
@@ -78,6 +80,7 @@ const groups = [
     title: '管理',
     links: [
       { name: '运行记录', icon: History },
+      { name: '工单中心', icon: Headset },
       { name: '我的收藏', icon: Star },
       ...(manager.value ? [{ name: '成员管理', icon: Users }] : []),
     ],
@@ -505,6 +508,7 @@ async function upload(event: Event) {
         <p v-if="!ready && !fatal" class="panel empty">正在读取工作空间…</p>
         <template v-if="ready">
           <Team v-if="page === '成员管理' && manager" />
+          <Desk v-else-if="page === '工单中心'" @support="view(apps.find((a) => a.id === 'support')!)" />
           <Studio
             v-else-if="active"
             :key="active.id"

@@ -19,6 +19,11 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
             ("耳机一直没收到", "track_shipment"),
             ("我要申请售后", "prepare_ticket"),
             ("不要创建工单", "dismiss"),
+            ("请转人工", "handoff"),
+            ("帮我找人工客服", "handoff"),
+            ("资料没收到，请转人工", "handoff"),
+            ("不需要转人工", "dismiss"),
+            ("那我的订单能退吗？", "review_order"),
         ]:
             with self.subTest(message=message):
                 self.assertEqual((await self.ask(message))["tool"], tool)
@@ -28,6 +33,8 @@ class AgentTests(unittest.IsolatedAsyncioTestCase):
             result = await self.ask("FM012345AB", previous=tool)
             self.assertEqual(result["tool"], tool)
         self.assertEqual((await self.ask("算了", previous="prepare_ticket"))["tool"], "dismiss")
+        self.assertEqual((await self.ask("取消", previous="handoff"))["tool"], "dismiss")
+        self.assertEqual((await self.ask("FM012345AB", previous="review_order"))["tool"], "review_order")
 
     async def test_indirect_query_accepts_model_tool_but_never_model_order_number(self):
         model = MagicMock()

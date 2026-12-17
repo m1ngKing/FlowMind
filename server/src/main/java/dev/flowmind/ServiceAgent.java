@@ -14,7 +14,7 @@ class ServiceAgent {
     private final Orders orders;
     private static final Pattern NUMBER=Pattern.compile("(?i)FM[0-9a-f]{8}(?![a-z0-9])");
     private static final Pattern EXPLICIT=Pattern.compile("(?i)FM[0-9a-z]|[0-9]{4,}|订单号|另一|另外|其他订单|别的订单|换一");
-    private static final Set<String> TOOLS=Set.of("get_order","track_shipment","prepare_ticket");
+    private static final Set<String> TOOLS=Set.of("get_order","track_shipment","prepare_ticket","handoff","review_order");
     record Plan(String tool,String method,Integer tokens,String guide,Long guide_ms) {}
 
     ServiceAgent(Orders orders) { this.orders=orders; }
@@ -23,6 +23,14 @@ class ServiceAgent {
 
     private static Answer response(Plan plan,String reply,Action state) {
         return new Answer(reply,"","agent",List.of(),plan.tokens(),List.of(),state);
+    }
+
+    Answer unanswered(String text,Answer answer) {
+        String reply="知识库没有匹配条款，无法据此判断。";
+        boolean viewer=Actor.current().role()==Actor.Role.VIEWER;
+        return new Answer(reply+(viewer?"请联系企业管理员核实。":"可以补充问题，或确认后提交给企业客服核实。"),
+            "",answer.mode(),answer.steps(),answer.tokens(),answer.evidence(),
+            viewer?null:new Action("handoff","","",text,"未命中知识库"));
     }
 
     // Python selects a capability. Identifiers come only from user text or this user's own thread.
@@ -51,12 +59,28 @@ class ServiceAgent {
         var numbers=NUMBER.matcher(text).results().map(match->match.group().toUpperCase(Locale.ROOT))
             .distinct().limit(2).toList();
         String number=numbers.isEmpty()?(EXPLICIT.matcher(text).find()?"":lastNumber):numbers.getFirst();
-        String reason=tool.equals("prepare_ticket")?
-            (prior!=null && prior.tool().equals(tool) && prior.number().isEmpty()?prior.reason():text):"";
+        String basis=recent.reversed().stream().map(r -> r.answer().source())
+            .filter(s -> s!=null && !s.isBlank()).findFirst().orElse("");
+        String reason=prior!=null && prior.tool().equals(tool) && prior.number().isEmpty()
+            && !numbers.isEmpty() ? prior.reason() : text;
+        if (tool.equals("handoff")) {
+            if (Actor.current().role()==Actor.Role.VIEWER)
+                return response(plan,"当前角色只能查询，请联系企业管理员核实。",null);
+            if (text.matches("(请|麻烦|帮我|请帮我|我要|我想)?(转人工|转接人工|人工客服|人工核实|人工服务|真人客服|找人工|人工)[。！!？?]*") && !recent.isEmpty()) {
+                reason=prior!=null && !prior.reason().isBlank()?prior.reason():recent.getLast().message();
+                if (prior!=null && prior.basis()!=null && !prior.basis().isBlank()) basis=prior.basis();
+            }
+            if (number.isEmpty() && !text.matches("(?is).*(FM[0-9a-z]|订单号).*")) {
+                steps.add(new Step("人工转接","等待本人确认，无关联订单",0));
+                return response(plan,"请核对需要人工处理的问题。确认后，企业客服可在工单中心接单。",
+                    new Action("handoff","","",reason,basis));
+            }
+        }
+        if (!Set.of("prepare_ticket","review_order","handoff").contains(tool)) reason="";
         if(number.isEmpty() || numbers.size()>1) {
             steps.add(new Step("补充参数","需要一个明确的订单号，尚未查询",0));
             return response(plan,"请提供一个 FM 开头的本人订单号。可在上方「示例订单」中选择并发送订单号。",
-                new Action(tool,"","",reason));
+                new Action(tool.equals("handoff")?"get_order":tool,"","",reason));
         }
         start=System.nanoTime();
         try {
@@ -70,20 +94,24 @@ class ServiceAgent {
                 steps.add(new Step("只读 · track_shipment",shipment.tracking()+" · "+shipment.progress(),elapsed(clock)));
                 return response(plan,label+"\n"+order.state()+" · "+shipment.progress()+"\n模拟运单号 "+shipment.tracking(),action);
             }
-            if(tool.equals("prepare_ticket")) {
+            if(Set.of("prepare_ticket","review_order","handoff").contains(tool)) {
                 if(Actor.current().role()==Actor.Role.VIEWER) {
                     steps.add(new Step("工单权限","使用者仅可查询",0));
                     return response(plan,label+"\n当前角色只能查询，提交工单需要编辑者或管理权限。",null);
                 }
                 steps.add(new Step("准备工单","已核对订单归属，等待用户确认",0));
-                return response(plan,label+"\n已准备售后申请草稿。请在当前会话核对工单状态。",action);
+                String notice=tool.equals("review_order") ?
+                    "仅凭订单状态无法判定退货资格，需核实签收日期、商品和配件情况。" :
+                    "已准备申请草稿。";
+                return response(plan,label+" · "+order.state()+"\n"+notice+"请核对说明，确认后交给企业客服处理。",
+                    new Action(tool,number,order.product(),reason,basis));
             }
             return response(plan,label+"\n订单金额 ¥"+order.total().toPlainString()+" · "+order.state(),action);
         } catch(ResponseStatusException missing) {
             if(missing.getStatusCode()!=HttpStatus.NOT_FOUND) throw missing;
             steps.add(new Step("只读 · get_order","没有匹配的本人订单",elapsed(start)));
             return response(plan,"未查到可访问的订单，请核对本人订单号后重试。",
-                new Action(tool,"","",reason));
+                new Action(tool.equals("handoff")?"get_order":tool,"","",reason));
         }
     }
 }

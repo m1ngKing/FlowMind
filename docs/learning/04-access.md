@@ -35,4 +35,4 @@
 - Windows 本机开发使用 [local-services.ps1](../../scripts/local-services.ps1)。脚本需要 PostgreSQL 的 initdb、pg_ctl、psql 和可运行的 Redis 服务端。首次执行会创建独立数据目录和随机密码。请保留 `.flowmind/private/`，其中包含数据库、私有配置和认领入口。Redis 仅保留内存数据，重启后需要重新登录。
 - 使用自备数据库时，先创建空 PostgreSQL 库，授权项目用户建表。配置 `SPRING_DATASOURCE_URL`、`SPRING_DATASOURCE_USERNAME`、`SPRING_DATASOURCE_PASSWORD`、`SPRING_DATA_REDIS_HOST`、`SPRING_DATA_REDIS_PORT`、`SPRING_DATA_REDIS_PASSWORD` 和 `FLOWMIND_JWT_KEY`。签名密钥使用至少 32 字节随机数据的十六进制文本。不要将这些值写进仓库。
 - [LegacyImport.java](../../server/src/main/java/dev/flowmind/LegacyImport.java) 在给出迁移参数时以只读模式打开旧 H2。运行前先准备仅当前用户可访问的私有目录，备份原文件，停止旧服务。完成后旧空间处于待认领状态，认领文件中的链接仅用一次。重复启动会跳过已导入的空间。
-- 本机版使用回环地址和 HTTP。当前邀请、认领和登录都在本机演示。对外部署前还需配置 HTTPS、Secure Cookie、邮箱验证、密码找回和服务访问边界。订单与工单需要在对应业务接口中另做数据权限检查。
+- 本机版使用回环地址和 HTTP。当前邀请、认领和登录都在本机演示。对外部署前还需配置 HTTPS、Secure Cookie、邮箱验证、密码找回和服务访问边界。[工单中心](08-service-desk.md)将个人查询和企业处理权限分开，只有确认转交的工单才进入企业队列。
