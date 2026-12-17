@@ -8,7 +8,8 @@
 - [x] 整理[前端设计与交互验收规范](design-system/flowmind/MASTER.md)
 - [ ] [对比 Dify、n8n 和扣子的工作流创建、调试与发布体验](https://github.com/m1ngKing/FlowMind/issues/1)
 - [ ] 确定功能优先级与首版验收条件
-- [ ] 记录技术选型理由，画出 Java、Python 和前端的调用关系
+- [x] 在项目首页展示[运行截图](README.md)、[源码导览](README.md#源码导览)和[服务调用关系](README.md#系统架构)
+- [ ] 记录技术选型理由
 - [ ] 规划业务模块、数据表与页面原型
 - [ ] 确定首个可演示版本的范围
 

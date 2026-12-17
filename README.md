@@ -1,8 +1,98 @@
-# FlowMind
+# FlowMind 企业 AI 工作流与智能客服
 
-FlowMind 是一个支持企业成员协作的本地 AI 工作流工作台。首个业务场景是电商售后。可以编辑知识条目、提问、核对答复依据、保存会话，也可以连接节点并试运行自己的工作流。
+**把售后处理流程画出来，运行一次，再逐步核对结果。** 客服可以查订单、对照企业文档回答问题，遇到需要人工判断的申请，先让用户确认，再交给同事接单处理。
 
-[项目进度](PROGRESS.md) · [需求初稿](docs/requirements/overview.md) · [前端规范](design-system/flowmind/MASTER.md) · [账号与权限](docs/learning/04-access.md) · [开发任务](https://github.com/m1ngKing/FlowMind/issues)
+[流程实测](#一次分流如何执行)　[知识引用](#回答依据在哪里)　[人工工单](#谁能提交工单)　[源码导览](#源码导览)　[系统架构](#系统架构)　[测试结果](#测试结果)　[快速启动](#快速启动)
+
+![FlowMind 可视化工作流编辑器，条件节点分别连接优先和常规路径，最后与咨询原文汇合](docs/media/workflow.png)
+
+## 一次分流如何执行
+
+> 紧急，付款后出现故障，订单没有更新。
+
+同一条咨询同时进入两个节点。节点 1 判断优先级，节点 2 整理咨询原文。由于命中“紧急”和“故障”，节点 3 生成优先处理建议，节点 4 被跳过。节点 5 按连线顺序合并原文与建议。
+
+![本次试运行的五个节点，第四个节点被跳过，第五个节点输出咨询内容和处理建议](docs/media/result.png)
+
+**失败后如何继续？** Java 引擎先用拓扑排序检查环，再用有界线程池并行执行依赖已满足的节点。任务按完成顺序写入断点，汇合时按连线顺序拼接。重试沿用原运行快照，复用已完成的节点结果，避免重复调用模型。
+
+## 回答依据在哪里
+
+用户问“会员积分什么时候过期？”系统从《会员服务手册》定位到“自到账之日起有效期为十八个月”。展开引用即可核对原文、页码、片段位置和相似度。
+
+![智能客服回答会员积分问题并展开第 1 页原文，余弦相似度为 0.645](docs/media/knowledge.png)
+
+- **检索**　LangChain 按最多 360 个字符切分文档，重叠上限为 56 个字符。ONNX Runtime 运行 BGE 中文模型，生成 512 维向量。pgvector 在当前企业内按余弦相似度取前 3 条，过滤低于 0.60 的片段。
+- **回答**　LangGraph 按检索结果分支。规则模式展示原文，本地千问模式结合证据生成回答。未命中时提示人工核实。历史回答保留当次引用快照。
+- **记忆**　普通对话按账号、应用和会话读取最近 4 轮成功记录。知识问答只沿用上一轮问题和来源，追问时重新核对当前条款。
+
+## 谁能提交工单
+
+以耳机换货为例，Agent 能查订单和物流，也能准备申请草稿。**只有用户确认后，Java 服务才写入工单。** 客服接单并回复后，提交人从站内通知回到对应工单。
+
+![已办结的换货工单，包含申请说明、关联订单、检索记录和客服回复](docs/media/ticket.png)
+
+- LangChain `bind_tools` 将可选工具交给本地模型。LangGraph 根据意图缩小候选范围，模型不可用或选错工具时回退到规则。MCP 通过标准输入输出提供售后材料清单。
+- Java 按企业、账号和订单号校验查询权限。工单办结与通知事件在同一数据库事务中提交。RabbitMQ 只传事件编号，消费者通过条件更新去重。
+- 队列暂时离线时仍能保存回复。发送端退避重试，异常消息进入死信队列，重复投递不会把已读通知改回未读。
+
+## 源码导览
+
+从 [Vue 工作流编辑器](web/src/Editor.vue) 保存的节点和连线出发，沿着下表可以跟到一次运行的结果。Java 负责业务权限和流程执行，Python 负责检索处理、模型调用和工具规划。
+
+| 想了解的问题 | 核心实现 | 设计与验证 |
+| --- | --- | --- |
+| 分支如何并行执行，失败后如何恢复？ | [拓扑校验](server/src/main/java/dev/flowmind/Engine.java)、[并行调度](server/src/main/java/dev/flowmind/Scheduler.java)、[快照与断点](server/src/main/java/dev/flowmind/WorkflowLog.java) | [工作流引擎](docs/learning/07-workflow.md) |
+| 企业文档如何成为可追溯的回答依据？ | [文档分块与向量化](ai/knowledge.py)、[相似度检索](server/src/main/java/dev/flowmind/Knowledge.java)、[问答流程](ai/main.py) | [RAG 与检索测试](docs/learning/05-rag.md) |
+| 模型能选择哪些工具？ | [工具规划](ai/agent.py)、[工具执行](server/src/main/java/dev/flowmind/ServiceAgent.java)、[MCP 服务](ai/service_mcp.py) | [Agent 与工具调用](docs/learning/06-agent.md) |
+| 如何限制跨企业访问与重复提交？ | [登录与授权](server/src/main/java/dev/flowmind/SecurityConfig.java)、[确认工单](server/src/main/java/dev/flowmind/TicketsApi.java)、[工单中心](web/src/Desk.vue) | [权限设计](docs/learning/04-access.md)、[工单流程](docs/learning/08-service-desk.md) |
+| 消息队列断开后如何补发？ | [事务发件箱](server/src/main/java/dev/flowmind/NotificationOutbox.java)、[RabbitMQ 消费者](server/src/main/java/dev/flowmind/RabbitNotifications.java) | [部署与异常验证](docs/learning/09-operations.md) |
+
+## 系统架构
+
+```mermaid
+flowchart TD
+    UI["Vue 3 · TypeScript · Vue Flow"] -->|HTTP / SSE| N[Nginx]
+    N --> J["Java 21 · Spring Boot 3"]
+    J -->|问答与工具规划| P["FastAPI · LangGraph · LangChain"]
+    J --> DB[("PostgreSQL · pgvector")]
+    J --> R[("Redis 会话与限流")]
+    J -->|投递通知| Q["RabbitMQ"]
+    Q -->|消费事件| J
+    P --> B["BGE · ONNX Runtime"]
+    P --> M["本地千问 · llama.cpp"]
+    P --> T["MCP 售后指南"]
+```
+
+Spring Security、JWT 和 Redis 管理登录会话与角色权限。Flyway 维护数据库版本。Actuator 与 Micrometer 提供 Prometheus 格式的运行耗时、已知 Token 用量、失败状态及通知投递指标。
+
+![FlowMind 工作台，显示应用入口、当天运行统计和最近运行记录](docs/media/workspace.png)
+
+## 测试结果
+
+| 验证场景 | 实测结果 |
+| --- | --- |
+| Java、Python 与检索回归 | 20 项 Java 测试、21 项 Python 测试、6 个检索样例通过 |
+| 同一申请并发确认 | 8 个并发请求仅创建 1 张工单 |
+| 消息队列断连与重放 | 发送失败 2 次后恢复，第 3 次成功。重放 2 条消息未产生额外通知 |
+| Docker Compose 部署 | 六个服务完成 3 轮客服验收，数据库中有 3 张已办结工单和 3 条已读通知 |
+| 服务重启 | 核对账号、知识文档、分块、工单和已读记录数量，重启前后一致 |
+
+截图和工单来自本地测试环境，使用模拟订单。Docker 验收使用规则模式，本地千问另行联调。表中数字来自功能测试，不代表生产流量或线上准确率。可查看 [Java 测试](server/src/test/java/dev/flowmind/)、[检索评测](ai/evaluate_rag.py)和[客服验收脚本](scripts/smoke.mjs)。
+
+## 快速启动
+
+准备 Node.js 24 和支持 Linux 容器的 Docker Compose。首次构建需要联网。以下命令会启动六个服务并在独立数据卷中创建测试企业、执行客服验收。
+
+```bash
+git clone https://github.com/m1ngKing/FlowMind.git
+cd FlowMind
+node scripts/compose.mjs up
+```
+
+打开 [本机工作台](http://127.0.0.1:15173/)，注册自己的企业空间。进入「模板中心」，复制「客服咨询分流」，发送“紧急，付款后出现故障，订单没有更新。”，展开执行步骤即可复现上图。使用本机千问或上传文档前，请先准备相应的[语言模型](docs/learning/03-streaming.md)或[向量模型](docs/learning/05-rag.md)。
+
+[项目进度](PROGRESS.md)　[需求初稿](docs/requirements/overview.md)　[前端规范](design-system/flowmind/MASTER.md)　[开发任务](https://github.com/m1ngKing/FlowMind/issues)　[本地开发](#本地启动)　[测试命令](#验证)
 
 ## 本地启动
 
