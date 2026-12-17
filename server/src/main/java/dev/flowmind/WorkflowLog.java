@@ -14,10 +14,12 @@ import static dev.flowmind.Domain.*;
 class WorkflowLog {
     private final JdbcTemplate db;
     private final Workspace store;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
-    WorkflowLog(JdbcTemplate db, Workspace store) {
+    WorkflowLog(JdbcTemplate db, Workspace store, org.springframework.context.ApplicationEventPublisher events) {
         this.db = db;
         this.store = store;
+        this.events = events;
     }
 
     record Attempt(String id, String parent, long started, Plan plan, Map<String,Outcome> results) {
@@ -98,6 +100,7 @@ class WorkflowLog {
             where org_id=? and user_id=? and id=? and state='RUNNING'
             """,state,elapsed,progress,org,user,attempt.id())!=1) throw bad("运行已结束");
         store.save(org,user,run);
+        events.publishEvent(new RunMetrics.Completed(state,elapsed,run.answer().tokens(),run.answer().steps()));
         return run;
     }
 

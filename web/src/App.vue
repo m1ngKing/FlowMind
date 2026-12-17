@@ -126,6 +126,43 @@ const unread = computed(() =>
   ),
 )
 const apps = computed(() => profile.value.apps)
+const notices = ref<{ number: string; delivered: number }[]>([])
+const noticeError = ref(false)
+const noticeTotal = computed(() => unread.value.length + notices.value.length)
+const openNumber = ref('')
+let noticeGeneration = 0
+async function getNotices() {
+  if (document.hidden) return
+  const version = ++noticeGeneration
+  try {
+    const rows = await api<typeof notices.value>('/notifications/tickets')
+    if (version === noticeGeneration) {
+      notices.value = rows
+      noticeError.value = false
+    }
+  } catch {
+    if (version === noticeGeneration) noticeError.value = true
+  }
+}
+const noticeTimer = window.setInterval(getNotices, 15000)
+onMounted(() => {
+  void getNotices()
+  document.addEventListener('visibilitychange', getNotices)
+})
+onBeforeUnmount(() => {
+  clearInterval(noticeTimer)
+  document.removeEventListener('visibilitychange', getNotices)
+})
+async function openTicket(number: string) {
+  go('工单中心')
+  openNumber.value = number
+  try {
+    await api('/notifications/tickets/' + number + '/read', 'PUT')
+    await getNotices()
+  } catch {
+    notify('已打开工单，未能同步已读状态')
+  }
+}
 const selected = ref<Entry>()
 const selectedRun = ref<Run>()
 const template = ref<Entry>()
@@ -185,6 +222,7 @@ function notify(message: string) {
   timeout = window.setTimeout(() => (toast.value = ''), 3100)
 }
 function go(to: string) {
+  openNumber.value = ''
   if (to === 'AI 对话') {
     const chat = apps.value.find((a) => a.id === 'chat')
     if (chat) view(chat)
@@ -203,6 +241,7 @@ function go(to: string) {
   window.scrollTo(0, 0)
 }
 function show(title: string) {
+  if (title === '通知') void getNotices()
   inputError.value = ''
   overlay.value = title
   if (title === '搜索') query.value = ''
@@ -339,6 +378,7 @@ async function mutate(path: string, method: string, data?: unknown, to?: string)
   inputError.value = ''
   try {
     const result = await api<Entry | undefined>(path, method, data)
+    if (path === '/notifications/read') await getNotices()
     await refresh()
     busy.value = false
     close()
@@ -487,10 +527,10 @@ async function upload(event: Event) {
           <button
             class="icon bell"
             title="通知"
-            :aria-label="unread.length ? '通知，有未读' : '通知'"
+            :aria-label="noticeTotal ? '通知，' + noticeTotal + ' 条未读' : '通知'"
             @click="show('通知')"
           >
-            <Bell /><i v-if="unread.length"></i>
+            <Bell /><i v-if="noticeTotal"></i>
           </button>
           <span class="divider"></span>
           <button class="account" aria-label="个人设置" title="个人设置" @click="show('空间设置')">
@@ -508,7 +548,11 @@ async function upload(event: Event) {
         <p v-if="!ready && !fatal" class="panel empty">正在读取工作空间…</p>
         <template v-if="ready">
           <Team v-if="page === '成员管理' && manager" />
-          <Desk v-else-if="page === '工单中心'" @support="view(apps.find((a) => a.id === 'support')!)" />
+          <Desk
+            v-else-if="page === '工单中心'"
+            :key="openNumber"
+            :initial="openNumber"
+            @support="view(apps.find((a) => a.id === 'support')!)" />
           <Studio
             v-else-if="active"
             :key="active.id"
@@ -836,20 +880,29 @@ async function upload(event: Event) {
         <p>按本机日期统计。没有运行或缺少用量时，相应比率或用量显示为「—」。</p>
       </template>
       <template v-if="overlay === '通知'">
+        <p v-if="noticeError" role="alert">
+          工单通知加载失败。<button class="link" @click="getNotices">重试</button>
+        </p>
+        <p v-if="notices.length" role="status" aria-atomic="true">
+          有 {{ notices.length }} 张工单已办结
+        </p>
         <div class="options">
+          <button v-for="n in notices" :key="n.number" @click="openTicket(n.number)">
+            工单 {{ n.number }} 已回复 · {{ stamp(n.delivered) }}<ChevronRight />
+          </button>
           <button v-for="r in unread" :key="r.id" @click="detail(r)">
             {{ appFor(r).name }} 运行失败 · {{ stamp(r.started) }}<ChevronRight />
           </button>
         </div>
         <button
-          v-if="unread.length"
+          v-if="noticeTotal"
           :disabled="busy"
           class="btn secondary"
           @click="mutate('/notifications/read', 'PUT')"
         >
           全部标为已读
         </button>
-        <p v-else>暂无未读异常。</p></template
+        <p v-else-if="!noticeError">暂无未读通知。</p></template
       >
       <template v-if="overlay === '用量详情'"
         ><h2>本月 {{ knownUsage(month) }} Token</h2>

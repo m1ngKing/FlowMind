@@ -16,6 +16,8 @@ npm.cmd --prefix web ci
 
 先准备 PostgreSQL 17、pgvector 和 Redis。按 [RAG 环境配置](docs/learning/05-rag.md) 安装扩展文件、准备本地向量模型。本机 Windows 开发环境执行 `& .\scripts\local-services.ps1`，在 `127.0.0.1` 启动独立 PostgreSQL（15432）和 Redis（16379）。安装位置不同可传 `-PgBin` 和 `-RedisBin` 指向各自的可执行文件目录。首次运行生成私有配置，重启电脑后可重复执行。其他环境见[数据库与会话配置](docs/learning/04-access.md)。
 
+本机启用 RabbitMQ 时，在启动 Java 前执行 `& .\scripts\local-rabbit.ps1`。首次使用需准备 Erlang 和 RabbitMQ。未配置消息队列时，Java 定时读取数据库并投递通知。已启用队列时，断连期间的通知会等待恢复后补发。[工程化与部署](docs/learning/09-operations.md)介绍依赖位置、监控和故障验证。
+
 分别在三个终端启动服务，保持窗口运行。Python 的两种启动方式只选一种。修改 Java 后重新打包并启动。按 Ctrl+C 停止相应服务。
 
 | 服务 | 启动命令 | 本机端口 |
@@ -28,6 +30,10 @@ npm.cmd --prefix web ci
 本机千问需要准备 llama.cpp 的 llama-server 和 GGUF 权重。[本地模型与流式对话](docs/learning/03-streaming.md) 介绍了文件位置、替代路径、运行方式和验收步骤。仓库不含模型文件。规则模式无需下载权重。
 
 打开[工作台](http://127.0.0.1:5173/)。Vite 将 /api 请求转发给 Spring Boot。[健康接口](http://127.0.0.1:18180/api/health) 只检查 Java 是否在线，详见[第一个接口](docs/learning/01-health.md)。
+
+## Docker Compose 独立环境
+
+安装 Node.js 24 和支持 Linux 容器的 Docker Compose V2。在仓库根目录运行 `node scripts/compose.mjs check` 检查配置，运行 `node scripts/compose.mjs up` 构建服务并自动创建测试企业、执行客服验收。入口为 [15173 工作台](http://127.0.0.1:15173/)，使用独立数据卷和规则模式。运行 `node scripts/compose.mjs down` 停止并保留数据。当前已通过配置检查，容器实跑待验证。
 
 ## 第一次登录
 
@@ -51,6 +57,8 @@ npm.cmd --prefix web ci
 6. 在[智能客服助手](http://127.0.0.1:5173/#support)发送“查物流”。点击「示例订单」→「生成示例订单」，选择「填入订单号」并发送。再说“我要申请售后”，核对申请说明后点击「确认提交工单」。另开会话询问“申请售后需要哪些材料？”，展开步骤查看 MCP 返回的清单。[Agent 实现与验收](docs/learning/06-agent.md)介绍工具选择、权限与重试。
 7. 从「模板中心」复制「客服咨询分流」。分别发送“紧急，付款后出现故障”和“请问什么时候发货”，展开执行步骤比较分支和汇合结果。示例只生成建议，不会通知客服。详见 [Java 工作流引擎](docs/learning/07-workflow.md)。
 8. 遇到知识库未收录的问题，或主动发送“转人工”，核对说明和共享范围后提交。所有者或管理员在「工单中心 → 企业队列」接单，填写回复并办结。提交人可以在原会话刷新处理进度，也可在「工单中心」查看回复。[人工转接与工单处理](docs/learning/08-service-desk.md)包含完整演示步骤。
+
+9. 办结后，提交人点击顶栏铃铛里的工单通知，进入「工单中心」查看对应回复。Flyway V6 仅为升级后办结的工单生成通知。
 
 ## 数据和运行边界
 

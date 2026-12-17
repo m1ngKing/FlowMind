@@ -13,12 +13,13 @@ import {
 import { api, stamp, ticketState, type Ticket } from './demo'
 import { editable, manager, user } from './session'
 defineEmits<{ support: [] }>()
-const team = ref(manager.value),
+const props = defineProps<{ initial?: string }>()
+const team = ref(manager.value && !props.initial),
   busy = ref(false),
   error = ref(''),
   notice = ref('')
 const items = ref<Ticket[]>([]),
-  selected = ref(''),
+  selected = ref(props.initial || ''),
   query = ref(''),
   filter = ref('')
 const drafts = ref<Record<string, string>>({})

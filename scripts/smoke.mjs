@@ -1,0 +1,60 @@
+// Node 22+. Run only against a disposable local test workspace. Uses the public HTTP API.
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+const origin = process.argv[2] || 'http://127.0.0.1:15173'
+if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw Error('Expected a local test port')
+async function account(owner) {
+  const cookies = new Map()
+  let token = ''
+  async function api(path, method = 'GET', body, status = 200) {
+    const res = await fetch(origin+'/api'+path, {
+      method,redirect:'error',signal:AbortSignal.timeout(130000),
+      headers:{ Cookie:[...cookies.values()].join('; '), 'Content-Type':'application/json','X-XSRF-TOKEN':token },
+      body:JSON.stringify(body)
+    })
+    for (const cookie of res.headers.getSetCookie()) cookies.set(cookie.split('=')[0],cookie.split(';')[0])
+    assert.equal(res.status,status,method+' '+path+' returned '+res.status)
+    const text = await res.text()
+    return text ? JSON.parse(text) : null
+  }
+  token = (await api('/auth/session')).csrf
+  const email = randomUUID()+'@example.invalid'
+  const invite = owner ? (await owner('/team/invites','POST',{email,role:'EDITOR'})).code : null
+  await api('/auth/register','POST',{email,password:randomUUID(),name:owner?'申请人':'值班客服',organization:'部署验收',invite})
+  return api
+}
+const desk = await account()
+const buyer = await account(desk)
+const threadId = randomUUID()
+async function ask(message,thread = threadId) {
+  return (await buyer('/runs','POST',{appId:'support',threadId:thread,message})).answer
+}
+assert.match((await ask('收到商品后多久可以退货？')).source,/退货/)
+assert.match((await ask('查物流')).reply,/订单号/)
+const [order] = await buyer('/orders/examples','POST')
+assert.match((await ask(order.number)).reply,/运单/)
+const draft = await buyer('/runs','POST',{appId:'support',threadId,message:'我要申请售后'})
+assert.equal(draft.answer.action.number,order.number)
+const confirm = () => buyer('/tickets/'+draft.id+'/confirm','POST',{confirmed:true,share:true,reason:'验收用示例'})
+const [ticket,again] = await Promise.all([confirm(),confirm()])
+assert.equal(ticket.number,again.number)
+assert.equal((await ask('会员生日礼品有哪些？',randomUUID())).action.tool,'handoff')
+assert.match((await ask('申请售后需要哪些材料？',randomUUID())).reply,/材料清单/)
+assert.equal((await desk('/desk/tickets')).length,1)
+await buyer('/desk/tickets','GET',undefined,403)
+const path = '/desk/tickets/'+ticket.number
+await desk(path+'/claim','POST')
+await desk(path+'/resolve','POST',{reply:'验收回复'})
+assert.equal((await buyer('/tickets'))[0].reply,'验收回复')
+console.log('OK: policy, order, MCP, fallback, confirmation, claim and reply')
+const inbox = '/notifications/tickets'
+for(let i=0;i<90;i++){
+  if ((await buyer(inbox)).length) break
+  await delay(1000)
+}
+assert.deepEqual((await buyer(inbox)).map(row=>row.number),[ticket.number])
+assert.equal((await desk(inbox)).length,0)
+await buyer(inbox+'/'+ticket.number+'/read','PUT')
+assert.equal((await buyer(inbox)).length,0)
+console.log('OK: requester received one notification and marked it read')

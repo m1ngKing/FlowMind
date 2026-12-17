@@ -27,12 +27,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties="spring.datasource.url=jdbc:h2:mem:workspace")
 @AutoConfigureMockMvc
+@org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability
 class WorkspaceTest {
     static HttpServer ai;
     static final ObjectMapper json = new ObjectMapper();
     @Autowired MockMvc mvc;
     @Autowired Workspace store;
     @Autowired WorkflowLog log;
+    @Autowired NotificationDelivery delivery;
+    @Autowired NotificationOutbox outbox;
+    @Autowired io.micrometer.core.instrument.MeterRegistry metrics;
     static final java.util.concurrent.atomic.AtomicInteger failures = new java.util.concurrent.atomic.AtomicInteger();
     @Autowired JdbcTemplate db;
     private UsernamePasswordAuthenticationToken owner;
@@ -59,7 +63,7 @@ class WorkspaceTest {
                 String tool=text.contains("人工")?"handoff":text.contains("能退吗")?"review_order":
                     text.contains("物流")?"track_shipment":text.contains("售后")?"prepare_ticket":
                     text.startsWith("FM")?input.path("previous").asText():"knowledge";
-                var bytes=json.writeValueAsBytes(Map.of("tool",tool,"method","test","tokens",0));
+                var bytes=json.writeValueAsBytes(Map.of("tool",tool,"method","test","tokens",3));
                 exchange.getResponseHeaders().set("Content-Type","application/json");
                 exchange.sendResponseHeaders(200,bytes.length);
                 exchange.getResponseBody().write(bytes);
@@ -276,7 +280,9 @@ class WorkspaceTest {
         var data=mvc.perform(post("/api/orders/examples").with(authentication(owner)).with(csrf()))
             .andReturn().getResponse();
         String order=json.readTree(data.getContentAsByteArray()).get(0).get("number").asText();
-        assertNull(ask("退货政策",thread,200).answer().action());
+        var policy=ask("退货政策",thread,200).answer();
+        assertNull(policy.action());
+        assertEquals(3,policy.tokens());
         assertTrue(ask("我的订单能退吗",thread,200).answer().action().number().isBlank());
         var draft=ask(order,thread,200);
         assertEquals("退货条款",draft.answer().action().basis());
@@ -289,6 +295,35 @@ class WorkspaceTest {
             .content(json.writeValueAsBytes(Map.of("reply","请核对签收日期")))).andExpect(status().isOk());
         mvc.perform(get("/api/tickets").with(authentication(owner))).andExpect(jsonPath("$[0].state").value("RESOLVED"))
             .andExpect(jsonPath("$[0].reply").value("请核对签收日期"));
+        asOwner();
+        assertTrue(outbox.unread().isEmpty());
+        var broken=new NotificationOutbox(db,metrics,id->{throw new java.io.IOException();});
+        broken.dispatch();
+        assertTrue(outbox.unread().isEmpty());
+        String event=db.queryForObject("select event_id from ticket_notifications where ticket_no=? and attempts=1",
+            String.class,number);
+        db.update("update ticket_notifications set next_attempt=0 where event_id=?",event);
+        outbox.dispatch();
+        delivery.deliver(event);
+        assertEquals(1,outbox.unread().size());
+        mvc.perform(put("/api/notifications/read").with(authentication(owner)).with(csrf())).andExpect(status().isOk());
+        delivery.deliver(event);
+        mvc.perform(get("/api/notifications/tickets").with(authentication(owner))).andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test void metricsAreBoundedAndNeverExposeMessages() throws Exception {
+        var run=run(Map.of("appId","sales","message","private-question"),422);
+        assertTrue(metrics.timer("flowmind.run","status","FAILED").count()>0);
+        assertTrue(metrics.counter("flowmind.tokens.reported").count()>=0);
+        mvc.perform(get("/actuator/prometheus").with(authentication(owner))).andExpect(status().isForbidden());
+        mvc.perform(get("/actuator/prometheus").with(anonymous())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/actuator/prometheus").with(anonymous())
+            .header("X-FlowMind-Metrics","test-only-metrics-secret-for-mockmvc"))
+            .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("flowmind_run_seconds")));
+        for(var m:metrics.getMeters()) {
+            assertFalse(m.getId().toString().contains(run.message()));
+            assertFalse(m.getId().toString().contains(run.id()));
+        }
     }
 
     @Test void onlyExplicitShareExposesLegacyOrderTicket() throws Exception {

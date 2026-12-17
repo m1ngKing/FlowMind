@@ -79,7 +79,8 @@ class SecurityConfig {
         response.getWriter().write("{\"error\":\""+message+"\"}");
     }
 
-    @Bean SecurityFilterChain security(HttpSecurity http,Accounts accounts) throws Exception {
+    @Bean SecurityFilterChain security(HttpSecurity http,Accounts accounts,
+            @Value("${flowmind.metrics-key:}") String metricsKey) throws Exception {
         var csrf = new CookieCsrfTokenRepository();
         csrf.setCookieName("fm_csrf");
         csrf.setCookieCustomizer(c -> c.path("/api").httpOnly(true).secure(secure).sameSite("Strict"));
@@ -119,6 +120,12 @@ class SecurityConfig {
             // A JWT is verified on every request, not a new login that should rotate CSRF state.
             .addFilterBefore(authenticate,AuthorizationFilter.class)
             .authorizeHttpRequests(a -> a
+                .requestMatchers(HttpMethod.GET,"/actuator/prometheus").access((auth,ctx) -> {
+                    String key=ctx.getRequest().getHeader("X-FlowMind-Metrics");
+                    boolean allowed=metricsKey.length()>=32 && key!=null && java.security.MessageDigest.isEqual(
+                        metricsKey.getBytes(StandardCharsets.UTF_8),key.getBytes(StandardCharsets.UTF_8));
+                    return new org.springframework.security.authorization.AuthorizationDecision(allowed);
+                })
                 .requestMatchers(HttpMethod.GET,"/api/health","/api/auth/session").permitAll()
                 .requestMatchers(HttpMethod.POST,"/api/auth/register","/api/auth/login","/api/auth/logout").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/knowledge/**").authenticated()

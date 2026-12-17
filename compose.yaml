@@ -1,0 +1,95 @@
+name: flowmind
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: flowmind
+      POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD:?missing PG_ADMIN_PASSWORD}
+      FLOWMIND_APP_PASSWORD: ${PG_APP_PASSWORD:?missing PG_APP_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/init.sql:/docker-entrypoint-initdb.d/01-flowmind.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "flowmind"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?missing REDIS_PASSWORD}
+    command: ["sh", "-ec", "exec redis-server --requirepass \"$$REDISCLI_AUTH\" --appendonly yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+    restart: unless-stopped
+  rabbit:
+    image: rabbitmq:4.4.2-alpine
+    hostname: rabbit
+    environment:
+      RABBITMQ_DEFAULT_USER: flowmind
+      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASSWORD:?missing RABBIT_PASSWORD}
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 8s
+      timeout: 6s
+      retries: 30
+    restart: unless-stopped
+  ai:
+    build: ./ai
+    environment:
+      FLOWMIND_MODE: rules
+      FLOWMIND_EMBED_DIR: /models
+    volumes:
+      - ./.flowmind/compose-models:/models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18181/model', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+  server:
+    build: ./server
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      FLOWMIND_DB: jdbc:postgresql://postgres:5432/flowmind
+      FLOWMIND_USER: flowmind
+      FLOWMIND_PASSWORD: ${PG_APP_PASSWORD:?missing PG_APP_PASSWORD}
+      FLOWMIND_JWT_KEY: ${JWT_KEY:?missing JWT_KEY}
+      AI_BASE_URL: http://ai:18181
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?missing REDIS_PASSWORD}
+      FLOWMIND_RABBIT_ENABLED: "true"
+      SPRING_RABBITMQ_HOST: rabbit
+      SPRING_RABBITMQ_USERNAME: flowmind
+      SPRING_RABBITMQ_PASSWORD: ${RABBIT_PASSWORD:?missing RABBIT_PASSWORD}
+      FLOWMIND_METRICS_KEY: ${METRICS_KEY:?missing METRICS_KEY}
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      rabbit: {condition: service_healthy}
+      ai: {condition: service_healthy}
+    restart: unless-stopped
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:15173:8080"
+    depends_on:
+      - server
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 40
+    restart: unless-stopped
+volumes:
+  pgdata:
+  redisdata:
+  rabbitdata:

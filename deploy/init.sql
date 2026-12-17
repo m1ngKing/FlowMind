@@ -1,0 +1,4 @@
+\getenv password FLOWMIND_APP_PASSWORD
+CREATE ROLE flowmind LOGIN PASSWORD :'password';
+CREATE EXTENSION IF NOT EXISTS vector;
+GRANT USAGE, CREATE ON SCHEMA public TO flowmind;

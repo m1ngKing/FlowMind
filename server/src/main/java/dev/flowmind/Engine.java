@@ -172,13 +172,9 @@ class Engine {
             boolean model = Set.of("support","generate").contains(n.type());
             if (model) call = task.registerCall();
             String id = Objects.toString(call,"");
-            var answer = customerService ? agent.answer(ai,id,input,history,extra) : null;
-            if (answer==null) {
-                answer = invoke(id,n,input,history,work.stream()?deltas:null);
-                if (customerService && "demo".equals(answer.mode()) && answer.source().isBlank())
-                    answer = agent.unanswered(input,answer);
-            }
-            else name = "客服 Agent";
+            java.util.function.Supplier<Answer> invokeNode=()->invoke(id,n,input,history,work.stream()?deltas:null);
+            var answer=customerService ? agent.answer(ai,id,input,history,extra,invokeNode) : invokeNode.get();
+            if ("agent".equals(answer.mode())) name = "客服 Agent";
             if (task.stopped()) throw new IllegalArgumentException("已停止");
             if (answer.reply().length()>8000) throw new IllegalArgumentException("节点输出超过 8000 字");
             Boolean matched = n.type().equals("condition") ?

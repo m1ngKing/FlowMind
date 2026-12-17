@@ -35,8 +35,16 @@ class WorkspaceApi {
         db.update("update accounts set display_name=? where id=?", required(profile.name(), 16, "显示名称"),current().id());
     }
 
+    @PutMapping("/notifications/tickets/{number}/read")
+    void readTicket(@PathVariable String number) {
+        db.update("update ticket_notifications set seen=true where org_id=? and user_id=? and ticket_no=? and delivered is not null",
+            current().org(),current().id(),number);
+    }
+
     @PutMapping("/notifications/read")
     void read() {
+        db.update("update ticket_notifications set seen=true where org_id=? and user_id=? and delivered is not null and seen=false",
+            current().org(),current().id());
         db.update("update accounts set read_until=? where id=?",System.currentTimeMillis(),current().id());
     }
 

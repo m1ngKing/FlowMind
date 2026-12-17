@@ -140,6 +140,11 @@ class TicketsApi {
             update service_tickets set state='RESOLVED',reply=?,updated=?
             where org_id=? and ticket_no=? and state='ACTIVE' and handler_id=?
             """,required(request.reply(),1000,"处理回复"),System.currentTimeMillis(),current().org(),number,current().id()));
+        // Commit the notification intent and the reply together, without waiting for the broker.
+        db.update("""
+            insert into ticket_notifications(event_id,org_id,user_id,ticket_no,created,next_attempt)
+            select ?,org_id,user_id,ticket_no,updated,updated from service_tickets where org_id=? and ticket_no=?
+            """,uuid(),current().org(),number);
         return shared(number);
     }
 }

@@ -34,7 +34,8 @@ class ServiceAgent {
     }
 
     // Python selects a capability. Identifiers come only from user text or this user's own thread.
-    Answer answer(RestClient ai,String id,String text,List<Run> recent,List<Step> steps) {
+    Answer answer(RestClient ai,String id,String text,List<Run> recent,List<Step> steps,
+                  java.util.function.Supplier<Answer> knowledge) {
         Action prior=recent.isEmpty()?null:recent.getLast().answer().action();
         String previous=prior==null?"":prior.tool();
         String lastNumber=prior==null?"":prior.number();
@@ -45,7 +46,12 @@ class ServiceAgent {
         String tool=plan.tool();
         long ms=plan.guide_ms()==null?0:plan.guide_ms();
         steps.add(new Step("Agent 选择工具",plan.method()+" · "+tool,Math.max(0,elapsed(start)-ms)));
-        if(tool.equals("knowledge")) return null;
+        if(tool.equals("knowledge")) {
+            var result=knowledge.get();
+            Integer tokens=plan.tokens()==null || result.tokens()==null ? null : plan.tokens()+result.tokens();
+            var combined=new Answer(result.reply(),result.source(),result.mode(),result.steps(),tokens,result.evidence());
+            return "demo".equals(combined.mode()) && combined.source().isBlank()?unanswered(text,combined):combined;
+        }
         if(tool.equals("dismiss")) return response(plan,"本轮未提交任何工单。已有工单的状态不会因此改变。",null);
         if(tool.equals("service_guide")) {
             if(plan.guide()==null || plan.guide().isBlank()) {
