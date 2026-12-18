@@ -60,6 +60,14 @@ class Tests(unittest.TestCase):
             with patch.dict("os.environ", FLOWMIND_URL="https://example.invalid/v1"):
                 self.assertEqual(client.get("/model").json()["location"], "remote")
 
+    def test_model_info_for_local_compose(self):
+        url = "http://copy-model:8080/v1"
+        with patch.dict("os.environ", FLOWMIND_MODE="model", FLOWMIND_URL=url,
+                        FLOWMIND_CONTENT_URL=url, FLOWMIND_LOCAL_NAME="local-gguf"):
+            self.assertEqual(client.get("/model").json(), {"location":"loopback","name":"local-gguf"})
+            with patch.dict("os.environ", FLOWMIND_URL="http://copy-model.example.invalid:8080/v1"):
+                self.assertEqual(client.get("/model").json()["location"], "remote")
+
     def test_stream_reassembles_multiline_output(self):
         model = FakeListChatModel(responses=["你好\n世界"])
         env = dict(FLOWMIND_MODE="model", FLOWMIND_MODEL="test")

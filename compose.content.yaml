@@ -17,6 +17,11 @@ services:
     restart: unless-stopped
   ai:
     environment:
+      FLOWMIND_MODE: model
+      FLOWMIND_URL: http://copy-model:8080/v1
+      FLOWMIND_MODEL: flowmind-copy
+      FLOWMIND_KEY: local
+      FLOWMIND_LOCAL_NAME: ${FLOWMIND_LOCAL_NAME:-llama.cpp}
       FLOWMIND_CONTENT_URL: http://copy-model:8080/v1
     depends_on:
       copy-model: {condition: service_healthy}

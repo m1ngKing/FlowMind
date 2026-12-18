@@ -117,7 +117,7 @@ Spring Security、JWT 和 Redis 管理登录会话与角色权限。Flyway 维�
 
 | 验证场景 | 实测结果 |
 | --- | --- |
-| Java、Python 与检索回归 | 27 项 Java 测试、38 项 Python 测试、6 个检索样例通过 |
+| Java、Python 与检索回归 | 27 项 Java 测试、39 项 Python 测试、6 个检索样例通过 |
 | 多智能体协作 | 三个本地模型角色完成团队计划。固定响应测试覆盖改写、规则退回及三稿后停止 |
 | 自动化办公 | 模拟周一调度边界和重复触发，核对周报统计及 Word、Markdown 五个章节 |
 | AI 数据分析 | 四个示例问题经本地模型识别，报表数值与工单、活动记录一致，编辑者访问返回 403 |
@@ -128,7 +128,7 @@ Spring Security、JWT 和 Redis 管理登录会话与角色权限。Flyway 维�
 | Docker Compose 部署 | 六个服务完成 3 轮客服验收，数据库中有 3 张已办结工单和 3 条已读通知 |
 | 服务重启 | 核对账号、知识文档、分块、工单和已读记录数量，重启前后一致 |
 
-截图和工单来自本地测试环境，使用模拟订单和示例商品。Docker 客服验收使用规则模式，内容创作另接本地千问容器。表中数字来自功能测试，不代表生产流量或线上准确率。可查看 [Java 测试](server/src/test/java/dev/flowmind/)、[检索评测](ai/evaluate_rag.py)和[部署验收脚本](scripts/smoke.mjs)。
+截图和工单来自本地测试环境，使用模拟订单和示例商品。Docker 环境已验证 AI 对话、智能客服共用本地千问容器。表中数字来自功能测试，不代表生产流量或线上准确率。可查看 [Java 测试](server/src/test/java/dev/flowmind/)、[检索评测](ai/evaluate_rag.py)和[部署验收脚本](scripts/smoke.mjs)。
 
 ## 快速启动
 
@@ -173,7 +173,7 @@ npm.cmd --prefix web ci
 
 ## Docker Compose 独立环境
 
-从仓库根目录运行 `node scripts/compose.mjs up`，打开 [15173 工作台](http://127.0.0.1:15173/) 创建自己的企业空间。账号和数据独立于 5173 开发环境。指定本地文案模型后会启动第七个服务 `copy-model`，供[内容创作](http://127.0.0.1:15173/#content)、[报表识别](http://127.0.0.1:15173/#analytics)、[周报摘要](http://127.0.0.1:15173/#weekly)和[多智能体协作](http://127.0.0.1:15173/#collaboration)使用，客服仍采用规则模式。
+从仓库根目录运行 `node scripts/compose.mjs up`，打开 [15173 工作台](http://127.0.0.1:15173/) 创建自己的企业空间。账号和数据独立于 5173 开发环境。指定[本地 GGUF 模型](docs/learning/10-content.md)后会启动第七个服务 `copy-model`，供 [AI 对话](http://127.0.0.1:15173/#chat)、[智能客服](http://127.0.0.1:15173/#support)、[内容创作](http://127.0.0.1:15173/#content)、[报表识别](http://127.0.0.1:15173/#analytics)、[周报摘要](http://127.0.0.1:15173/#weekly)和[多智能体协作](http://127.0.0.1:15173/#collaboration)共用。未指定权重时保留规则模式。
 
 已有镜像时，运行 `node scripts/compose.mjs start` 可直接启动，不拉取镜像或写入测试数据。代码变化后请重新运行 `up`。使用 `node scripts/compose.mjs test` 重跑验收，使用 `node scripts/compose.mjs down` 停止并保留数据。详见[部署与验收记录](docs/learning/09-operations.md)。
 

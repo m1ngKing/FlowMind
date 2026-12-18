@@ -30,7 +30,16 @@ const threadId = randomUUID()
 async function ask(message,thread = threadId) {
   return (await buyer('/runs','POST',{appId:'support',threadId:thread,message})).answer
 }
-assert.match((await ask('收到商品后多久可以退货？')).source,/退货/)
+const policy = await ask('收到商品后多久可以退货？')
+assert.match(policy.source,/退货/)
+if (process.env.FLOWMIND_CONTENT_GGUF) {
+  assert.equal((await buyer('/runs/model')).location,'loopback')
+  assert.equal(policy.mode,'model')
+  const chat = await buyer('/runs','POST',{appId:'chat',threadId:randomUUID(),message:'请用中文打个招呼'})
+  assert.equal(chat.answer.mode,'model')
+  assert.ok(chat.answer.reply.trim())
+  console.log('OK: local GGUF responded to both support and chat')
+}
 assert.match((await ask('查物流')).reply,/订单号/)
 const [order] = await buyer('/orders/examples','POST')
 assert.match((await ask(order.number)).reply,/运单/)

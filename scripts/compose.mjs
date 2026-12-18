@@ -45,6 +45,8 @@ const modelPath=process.env.FLOWMIND_CONTENT_GGUF || (existsSync(modelConfig)?re
 const prefix=['compose','--env-file',file,'-f','compose.yaml']
 if(modelPath){
   process.env.FLOWMIND_CONTENT_GGUF=modelPath.replaceAll('\\','/')
+  if(/(?:^|\/)qwen2\.5-1\.5b-instruct-q4_k_m\.gguf$/i.test(process.env.FLOWMIND_CONTENT_GGUF))
+    process.env.FLOWMIND_LOCAL_NAME='qwen2.5-1.5b-instruct-q4_k_m'
   prefix.push('-f','compose.content.yaml')
 }
 const compose=(...args)=>run('docker',[...prefix,...args])

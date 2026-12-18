@@ -124,7 +124,11 @@ def model_enabled():
 def model_info():
     if not model_enabled():
         return {"location": "rules", "name": ""}
-    host = urlparse(os.getenv("FLOWMIND_URL", "")).hostname
+    url = os.getenv("FLOWMIND_URL", "")
+    # The bundled llama.cpp runs in a separate container on the local Compose network.
+    if url == "http://copy-model:8080/v1" and os.getenv("FLOWMIND_CONTENT_URL") == url:
+        return {"location": "loopback", "name": os.getenv("FLOWMIND_LOCAL_NAME", "llama.cpp")}
+    host = urlparse(url).hostname
     local = host in ("localhost", "127.0.0.1", "::1")
     return {"location": "loopback" if local else "remote", "name": os.getenv("FLOWMIND_MODEL", "")}
 

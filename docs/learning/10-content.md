@@ -17,7 +17,9 @@ node scripts/compose.mjs check
 node scripts/compose.mjs up
 ```
 
-也可以把权重的绝对路径单独写在 `.flowmind/private/content-model.txt` 的第一行，不加引号。环境变量优先。路径文件和模型均不提交到 Git。启动脚本自动合并 [compose.content.yaml](../../compose.content.yaml)，以只读方式挂载权重。第七个服务 `copy-model` 仅在容器网络内提供接口，客服仍按原配置运行。首次拉取镜像需要联网，本地推理无需云端密钥。
+也可以把权重的绝对路径单独写在 `.flowmind/private/content-model.txt` 的第一行，不加引号。环境变量优先。路径文件和模型均不提交到 Git。启动脚本自动合并 [compose.content.yaml](../../compose.content.yaml)，以只读方式挂载权重。第七个服务 `copy-model` 仅在容器网络内提供接口，同时用于通用对话、智能客服和业务模块。首次拉取镜像需要联网，本地推理无需云端密钥。
+
+切换配置后刷新对话页面，确认右上角显示「本机接口」。执行 `node scripts/compose.mjs test` 会在测试企业中分别验证 AI 对话和客服政策问答的实际生成模式。客服工具查询、未命中知识库等分支仍可能直接给出规则结果。
 
 已有镜像时用 `node scripts/compose.mjs start` 重启。切回模板模式前，先在模型配置仍生效时用 `node scripts/compose.mjs down` 停止服务，再清除环境变量和本地路径配置，重新启动。数据库卷保留。
 
