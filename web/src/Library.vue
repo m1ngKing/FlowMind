@@ -4,6 +4,8 @@ import { Upload, Search, FileText, ChevronRight, Layers } from 'lucide-vue-next'
 import { api, stamp, type Evidence, type Part } from './demo'
 import { editable } from './session'
 import References from './References.vue'
+import handbook from './售后服务手册（演示）.md?raw'
+const example = '售后服务手册（演示）.md'
 defineEmits<{ ask: [] }>()
 type FileInfo = { id: string; filename: string; created: number; chunks: number }
 const files = ref<FileInfo[]>([]),
@@ -40,6 +42,13 @@ function upload() {
   const file = picker.value?.files?.[0]
   if (!file) return
   picker.value!.value = ''
+  indexFile(file)
+}
+function importExample() {
+  if (!confirm('将演示手册加入当前企业知识库？智能客服会引用其中的示例政策。请勿用于真实客户服务。')) return
+  indexFile(new File([handbook], example, { type: 'text/markdown' }))
+}
+function indexFile(file: File) {
   action('正在上传、解析正文并建立向量索引…', async () => {
     if (!/\.(txt|md|pdf)$/i.test(file.name) || !file.size || file.size > 2097152)
       throw Error('请选择非空且不超过 2 MB 的 TXT、MD 或文字版 PDF。')
@@ -47,6 +56,7 @@ function upload() {
     data.append('file', file)
     const info = await api<FileInfo>(base, 'POST', data)
     files.value.unshift(info)
+    if (file.name === example && !query.value) query.value = '退货运费谁承担？'
     hits.value = undefined
     notice.value = info.filename + ' 已就绪，共 ' + info.chunks + ' 个片段。可以输入问题测试检索。'
   })
@@ -93,6 +103,12 @@ function search() {
       </h2>
       <button class="link" :disabled="!!busy" @click="refresh">刷新列表</button>
       <template v-if="editable">
+        <button
+          v-if="!files.some(f => f.filename === example)"
+          class="btn secondary"
+          :disabled="!!busy"
+          @click="importExample"
+        ><FileText />导入售后示例</button>
         <input
           ref="picker"
           type="file"
