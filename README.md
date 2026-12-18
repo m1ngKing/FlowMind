@@ -56,6 +56,14 @@
 
 查看[营销活动代码](server/src/main/java/dev/flowmind/Campaigns.java)和[分群、审批与统计说明](docs/learning/10-campaigns.md)。
 
+## AI 数据分析
+
+所有者和管理员可在「数据分析」提问“各渠道点击率是多少？”。本地千问与 LangChain 识别报表，Java 从四种只读查询中选择对应语句，按当前企业和时间范围汇总。可以对照图表、数据表和 SQL 核对统计口径。未配置模型时支持规则识别。
+
+![数据分析助手对比三个渠道的模拟点击率和汇总数据](docs/media/analytics.png)
+
+详见[四种问法与验证步骤](docs/learning/10-analytics.md)、[问题分类](ai/analytics_plan.py)、[只读查询](server/src/main/java/dev/flowmind/AnalyticsApi.java)和[ECharts 图表](web/src/Analytics.vue)。
+
 ## 源码导览
 
 从 [Vue 工作流编辑器](web/src/Editor.vue) 保存的节点和连线出发，沿着下表可以跟到一次运行的结果。Java 负责业务权限和流程执行，Python 负责检索处理、模型调用和工具规划。
@@ -75,7 +83,7 @@
 flowchart TD
     UI["Vue 3 · TypeScript · Vue Flow"] -->|HTTP / SSE| N[Nginx]
     N --> J["Java 21 · Spring Boot 3"]
-    J -->|问答、工具规划与文案生成| P["FastAPI · LangGraph · LangChain"]
+    J -->|问答、工具规划、文案与报表识别| P["FastAPI · LangGraph · LangChain"]
     J --> DB[("PostgreSQL · pgvector")]
     J --> R[("Redis 会话与限流")]
     J -->|投递通知| Q["RabbitMQ"]
@@ -93,7 +101,8 @@ Spring Security、JWT 和 Redis 管理登录会话与角色权限。Flyway 维�
 
 | 验证场景 | 实测结果 |
 | --- | --- |
-| Java、Python 与检索回归 | 23 项 Java 测试、26 项 Python 测试、6 个检索样例通过 |
+| Java、Python 与检索回归 | 24 项 Java 测试、29 项 Python 测试、6 个检索样例通过 |
+| AI 数据分析 | 四个示例问题经本地模型识别，报表数值与工单、活动记录一致，编辑者访问返回 403 |
 | 营销活动 | 排除 6 位退订者，验证越权与重复审核被拒绝、到期执行和重复消费结果不变 |
 | 内容创作 | 本地千问生成 3 个渠道的文案，浏览器验证复制、修改和重开。接口验证同企业其他账号不可访问，过期版本写入返回 409 |
 | 同一申请并发确认 | 8 个并发请求仅创建 1 张工单 |
@@ -146,7 +155,7 @@ npm.cmd --prefix web ci
 
 ## Docker Compose 独立环境
 
-从仓库根目录运行 `node scripts/compose.mjs up`，打开 [15173 工作台](http://127.0.0.1:15173/) 创建自己的企业空间。账号和数据独立于 5173 开发环境。指定本地文案模型后会启动第七个服务 `copy-model`，仅供[内容创作](http://127.0.0.1:15173/#content)使用，客服仍采用规则模式。
+从仓库根目录运行 `node scripts/compose.mjs up`，打开 [15173 工作台](http://127.0.0.1:15173/) 创建自己的企业空间。账号和数据独立于 5173 开发环境。指定本地文案模型后会启动第七个服务 `copy-model`，供[内容创作](http://127.0.0.1:15173/#content)和[报表识别](http://127.0.0.1:15173/#analytics)使用，客服仍采用规则模式。
 
 已有镜像时，运行 `node scripts/compose.mjs start` 可直接启动，不拉取镜像或写入测试数据。代码变化后请重新运行 `up`。使用 `node scripts/compose.mjs test` 重跑验收，使用 `node scripts/compose.mjs down` 停止并保留数据。详见[部署与验收记录](docs/learning/09-operations.md)。
 

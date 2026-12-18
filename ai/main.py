@@ -22,6 +22,7 @@ from typing import Annotated
 
 from knowledge import router as knowledge_router
 from content import Brief, compose, content_model
+from analytics_plan import Question, classify
 from agent import Inquiry, plan
 
 app = FastAPI(title="FlowMind AI")
@@ -159,6 +160,11 @@ async def generate(state: State, client):
 
 
 active: dict[UUID, asyncio.Task] = {}
+
+
+@app.post("/analytics/plan")
+async def analyze(request: Question):
+    return await classify(request.question, content_model(make_model if model_enabled() else None))
 
 
 @app.post("/content")

@@ -56,6 +56,15 @@ class WorkspaceTest {
     @DynamicPropertySource
     static void stub(DynamicPropertyRegistry props) throws IOException {
         ai = HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        ai.createContext("/analytics/plan", exchange -> {
+            try(exchange) {
+                String report=json.readTree(exchange.getRequestBody()).get("question").asText();
+                var data=json.writeValueAsBytes(new AnalyticsApi.Plan(report,7,"model"));
+                exchange.getResponseHeaders().set("Content-Type","application/json");
+                exchange.sendResponseHeaders(200,data.length);
+                exchange.getResponseBody().write(data);
+            }
+        });
         ai.createContext("/agent/plan", exchange -> {
             try(exchange) {
                 var input=json.readTree(exchange.getRequestBody());
@@ -127,6 +136,21 @@ class WorkspaceTest {
     private static final String COPY = """
         {"product":"旅行杯","facts":"杯身 350 毫升","tone":"自然亲切","channels":["小红书"]}
         """;
+
+    @Test void analyticsOnlyReadsCompletedActivityInsideOrgAndWindow() throws Exception {
+        var org=Actor.current().org();
+        long now=System.currentTimeMillis();
+        for(int i=0;i<5;i++) db.update("""
+            insert into campaigns(id,org_id,creator,title,body,channel,segment,audience,created,scheduled,next_attempt,state,reached,clicks)
+            values(?,?,?,'a','b','朋友圈','复购客户',20,?,0,0,?,10,3)
+            """,uuid(),i==2?uuid():org,Actor.current().id(),i==3?1:now,i==4?"PENDING":"DONE");
+        mvc.perform(post("/api/analytics").with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"question\":\"channels\"}")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.rows[0].count").value(2)).andExpect(jsonPath("$.rows[0].reached").value(20))
+            .andExpect(jsonPath("$.rows[0].clicks").value(6));
+        mvc.perform(post("/api/analytics").with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"question\":\"outside_catalog\"}")).andExpect(status().isBadRequest());
+    }
 
     @Autowired Campaigns campaigns;
 

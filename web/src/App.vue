@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   ArrowDownRight,
   ArrowRight,
@@ -17,6 +17,7 @@ import {
   Ellipsis,
   Feather,
   Megaphone,
+  ChartColumn,
   FileText,
   History,
   Headset,
@@ -57,6 +58,7 @@ import RunInfo from './RunInfo.vue'
 import Studio from './Studio.vue'
 import ContentStudio from './ContentStudio.vue'
 import Campaigns from './Campaigns.vue'
+const Analytics = defineAsyncComponent(() => import('./Analytics.vue'))
 import Team from './Team.vue'
 import Desk from './Desk.vue'
 import Library from './Library.vue'
@@ -70,6 +72,7 @@ const groups = [
       { name: 'AI 对话', icon: MessagesSquare },
       { name: '内容创作', icon: Feather },
       ...(editable.value ? [{ name: '营销活动', icon: Megaphone }] : []),
+      ...(manager.value ? [{ name: '数据分析', icon: ChartColumn }] : []),
       { name: '我的应用', icon: Boxes },
     ],
   },
@@ -123,8 +126,12 @@ const docs = computed(() =>
     (d.title + d.keywords + d.body).toLowerCase().includes(docSearch.value.trim().toLowerCase()),
   ),
 )
-const marketing = location.hash === '#campaigns' && editable.value
-const activeId = ref(marketing || location.hash === '#content' ? '' : location.hash.slice(1)),
+function linkedPage() {
+  if (location.hash === '#analytics' && manager.value) return '数据分析'
+  if (location.hash === '#campaigns' && editable.value) return '营销活动'
+  if (location.hash === '#content') return '内容创作'
+}
+const activeId = ref(linkedPage() ? '' : location.hash.slice(1)),
   active = computed(() => profile.value.apps.find((a) => a.id === activeId.value))
 const jump = ref<Run>()
 const unread = computed(() =>
@@ -206,7 +213,7 @@ async function refresh() {
   }
 }
 onMounted(refresh)
-const page = ref(marketing ? '营销活动' : location.hash === '#content' ? '内容创作' : activeId.value === 'chat' ? 'AI 对话' : activeId.value ? '应用空间' : '工作台')
+const page = ref(linkedPage() || (activeId.value === 'chat' ? 'AI 对话' : activeId.value ? '应用空间' : '工作台'))
 const collapsed = ref(false)
 const mobile = ref(false)
 const narrow = window.matchMedia('(max-width: 850px)')
@@ -238,7 +245,8 @@ function go(to: string) {
   }
   activeId.value = ''
   jump.value = undefined
-  history.replaceState(null, '', to === '营销活动' ? '#campaigns' : to === '内容创作' ? '#content' : location.pathname)
+  const hashes: Record<string,string> = { 数据分析:'#analytics', 营销活动:'#campaigns', 内容创作:'#content' }
+  history.replaceState(null, '', hashes[to] || location.pathname)
   page.value = to
   document.title = 'FlowMind · ' + to
   state.value = '全部状态'
@@ -307,8 +315,8 @@ function view(app: Entry, run?: Run, classic = false) {
   document.title = 'FlowMind · ' + app.name
 }
 function followLink() {
-  if (location.hash === '#campaigns' && editable.value) return go('营销活动')
-  if (location.hash === '#content') return go('内容创作')
+  const target = linkedPage()
+  if (target) return go(target)
   const linked = apps.value.find((a) => a.id === location.hash.slice(1))
   if (linked) view(linked, undefined, true)
   else if (ready.value) go('工作台')
@@ -569,7 +577,8 @@ async function upload(event: Event) {
             @classic="view(apps.find(a => a.id === 'copy')!, undefined, true)" />
         </KeepAlive>
         <template v-if="ready && page !== '内容创作'">
-          <Campaigns v-if="page === '营销活动' && editable" @write="go('内容创作')" />
+          <Analytics v-if="page === '数据分析' && manager" />
+          <Campaigns v-else-if="page === '营销活动' && editable" @write="go('内容创作')" />
           <Team v-else-if="page === '成员管理' && manager" />
           <Desk
             v-else-if="page === '工单中心'"
