@@ -58,3 +58,24 @@ assert.equal((await desk(inbox)).length,0)
 await buyer(inbox+'/'+ticket.number+'/read','PUT')
 assert.equal((await buyer(inbox)).length,0)
 console.log('OK: requester received one notification and marked it read')
+
+const brief = { product:'旅行杯', facts:'容量 350 毫升，杯身为不锈钢。', tone:'自然亲切', channels:['小红书','商品详情页'] }
+const {mode} = await buyer('/content/mode')
+assert.ok(['model','local'].includes(mode))
+await buyer('/content','POST',{...brief,channels:['小红书','小红书']},400)
+assert.deepEqual(await buyer('/content'),[])
+const copy = await buyer('/content','POST',brief)
+assert.ok(mode==='model' ? ['model','mixed','filtered'].includes(copy.mode) : copy.mode==='local')
+assert.deepEqual(copy.items.map(item=>item.channel),brief.channels)
+assert.ok(copy.items.every(item=>item.title && item.body.includes(brief.facts)))
+assert.deepEqual((await buyer('/content')).map(row=>row.id),[copy.id])
+const copyPath = '/content/'+copy.id
+const edit = {revision:copy.revision,items:copy.items}
+edit.items[0].title = '修改后的标题'
+assert.deepEqual(await desk('/content'),[])
+await desk(copyPath,'GET',undefined,404)
+await desk(copyPath,'PUT',edit,404)
+assert.equal((await buyer(copyPath,'PUT',edit)).revision,2)
+await buyer(copyPath,'PUT',edit,409)
+assert.deepEqual((await buyer(copyPath)).items,edit.items)
+console.log('OK: content ('+copy.mode+'), original facts, draft isolation, editing and stale revision rejection')

@@ -15,6 +15,7 @@ import {
   Coins,
   Database,
   Ellipsis,
+  Feather,
   FileText,
   History,
   Headset,
@@ -53,6 +54,7 @@ import {
 
 import RunInfo from './RunInfo.vue'
 import Studio from './Studio.vue'
+import ContentStudio from './ContentStudio.vue'
 import Team from './Team.vue'
 import Desk from './Desk.vue'
 import Library from './Library.vue'
@@ -64,6 +66,7 @@ const groups = [
     links: [
       { name: '工作台', icon: LayoutDashboard },
       { name: 'AI 对话', icon: MessagesSquare },
+      { name: '内容创作', icon: Feather },
       { name: '我的应用', icon: Boxes },
     ],
   },
@@ -117,7 +120,7 @@ const docs = computed(() =>
     (d.title + d.keywords + d.body).toLowerCase().includes(docSearch.value.trim().toLowerCase()),
   ),
 )
-const activeId = ref(location.hash.slice(1)),
+const activeId = ref(location.hash === '#content' ? '' : location.hash.slice(1)),
   active = computed(() => profile.value.apps.find((a) => a.id === activeId.value))
 const jump = ref<Run>()
 const unread = computed(() =>
@@ -199,7 +202,7 @@ async function refresh() {
   }
 }
 onMounted(refresh)
-const page = ref(activeId.value === 'chat' ? 'AI 对话' : activeId.value ? '应用空间' : '工作台')
+const page = ref(location.hash === '#content' ? '内容创作' : activeId.value === 'chat' ? 'AI 对话' : activeId.value ? '应用空间' : '工作台')
 const collapsed = ref(false)
 const mobile = ref(false)
 const narrow = window.matchMedia('(max-width: 850px)')
@@ -231,7 +234,7 @@ function go(to: string) {
   }
   activeId.value = ''
   jump.value = undefined
-  history.replaceState(null, '', location.pathname)
+  history.replaceState(null, '', to === '内容创作' ? '#content' : location.pathname)
   page.value = to
   document.title = 'FlowMind · ' + to
   state.value = '全部状态'
@@ -286,7 +289,12 @@ onBeforeUnmount(() => {
 const hour = new Date().getHours()
 const greeting = hour < 6 ? '夜深了' : hour < 12 ? '早上好' : hour < 18 ? '下午好' : '晚上好'
 
-function view(app: Entry, run?: Run) {
+function view(app: Entry, run?: Run, classic = false) {
+  if (app.id === 'copy' && !classic && (!run || run.answer.mode.startsWith('content-'))) {
+    go('内容创作')
+    jump.value = run
+    return
+  }
   go('应用空间')
   if (app.id === 'chat') page.value = 'AI 对话'
   activeId.value = app.id
@@ -295,8 +303,9 @@ function view(app: Entry, run?: Run) {
   document.title = 'FlowMind · ' + app.name
 }
 function followLink() {
+  if (location.hash === '#content') return go('内容创作')
   const linked = apps.value.find((a) => a.id === location.hash.slice(1))
-  if (linked) view(linked)
+  if (linked) view(linked, undefined, true)
   else if (ready.value) go('工作台')
 }
 onMounted(() => window.addEventListener('hashchange', followLink))
@@ -546,7 +555,15 @@ async function upload(event: Event) {
           {{ fatal }} <button class="link" @click="refresh">重新连接</button>
         </p>
         <p v-if="!ready && !fatal" class="panel empty">正在读取工作空间…</p>
-        <template v-if="ready">
+        <KeepAlive>
+          <ContentStudio
+            v-if="ready && page === '内容创作'"
+            :initial="jump?.id"
+            @refresh="refresh"
+            @notice="notify"
+            @classic="view(apps.find(a => a.id === 'copy')!, undefined, true)" />
+        </KeepAlive>
+        <template v-if="ready && page !== '内容创作'">
           <Team v-if="page === '成员管理' && manager" />
           <Desk
             v-else-if="page === '工单中心'"
@@ -858,7 +875,9 @@ async function upload(event: Event) {
         <RunInfo :run="selectedRun" />
         <button class="btn primary" @click="view(appFor(selectedRun), selectedRun)">
           {{
-            selectedRun.resumable
+            selectedRun.answer.mode.startsWith('content-')
+              ? '查看文案草稿'
+              : selectedRun.resumable
               ? '返回会话选择恢复方式'
               : selectedRun.error
                 ? '带入原输入重试'

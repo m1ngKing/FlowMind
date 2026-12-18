@@ -21,6 +21,7 @@ from pydantic import BaseModel, StringConstraints
 from typing import Annotated
 
 from knowledge import router as knowledge_router
+from content import Brief, compose, content_model
 from agent import Inquiry, plan
 
 app = FastAPI(title="FlowMind AI")
@@ -158,6 +159,16 @@ async def generate(state: State, client):
 
 
 active: dict[UUID, asyncio.Task] = {}
+
+
+@app.post("/content")
+async def create_content(brief: Brief):
+    return await compose(brief, content_model(make_model if model_enabled() else None))
+
+
+@app.get("/content/mode")
+def content_mode():
+    return {"mode": "model" if model_enabled() or os.getenv("FLOWMIND_CONTENT_URL") else "local"}
 
 
 @app.post("/agent/plan")

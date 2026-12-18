@@ -1,8 +1,8 @@
-# FlowMind 企业 AI 工作流与智能客服
+# FlowMind 企业 AI 工作流、智能客服与内容创作
 
 **把售后处理流程画出来，运行一次，再逐步核对结果。** 客服可以查订单、对照企业文档回答问题，遇到需要人工判断的申请，先让用户确认，再交给同事接单处理。
 
-[流程实测](#一次分流如何执行)　[知识引用](#回答依据在哪里)　[人工工单](#谁能提交工单)　[源码导览](#源码导览)　[系统架构](#系统架构)　[测试结果](#测试结果)　[快速启动](#快速启动)
+[流程实测](#一次分流如何执行)　[知识引用](#回答依据在哪里)　[人工工单](#谁能提交工单)　[内容创作](#ai-内容生成)　[源码导览](#源码导览)　[系统架构](#系统架构)　[测试结果](#测试结果)　[快速启动](#快速启动)
 
 ![FlowMind 可视化工作流编辑器，条件节点分别连接优先和常规路径，最后与咨询原文汇合](docs/media/workflow.png)
 
@@ -36,6 +36,16 @@
 - Java 按企业、账号和订单号校验查询权限。工单办结与通知事件在同一数据库事务中提交。RabbitMQ 只传事件编号，消费者通过条件更新去重。
 - 队列暂时离线时仍能保存回复。发送端退避重试，异常消息进入死信队列，重复投递不会把已读通知改回未读。
 
+## AI 内容生成
+
+一款随行杯要发小红书、朋友圈，还要写商品详情页。打开「内容创作」，点击「填入示例」和「生成文案」，就能在同一份商品资料旁逐篇校对、修改和复制。
+
+![本地千问生成三份渠道文案，左侧为随行杯商品资料，右侧为可编辑的小红书草稿](docs/media/content.png)
+
+- **保留规格**　LangChain 按渠道生成标题和场景短句，程序将“容量 350 毫升”等资料原文放入正文。生成内容触发风险词过滤时，对应渠道改用模板，页面提示生成来源。
+- **保留原稿**　生成成功后，Java 在同一事务中保存运行记录和个人草稿。编辑只更新草稿，旧版本提交会收到冲突提示。文案由本人核对后手动复制，系统不会自动发布。
+- **本机复现**　默认 Docker 环境可用模板体验完整流程。要运行截图中的本地千问，请按[内容模型配置](docs/learning/10-content.md)指定 GGUF 文件。
+
 ## 源码导览
 
 从 [Vue 工作流编辑器](web/src/Editor.vue) 保存的节点和连线出发，沿着下表可以跟到一次运行的结果。Java 负责业务权限和流程执行，Python 负责检索处理、模型调用和工具规划。
@@ -47,6 +57,7 @@
 | 模型能选择哪些工具？ | [工具规划](ai/agent.py)、[工具执行](server/src/main/java/dev/flowmind/ServiceAgent.java)、[MCP 服务](ai/service_mcp.py) | [Agent 与工具调用](docs/learning/06-agent.md) |
 | 如何限制跨企业访问与重复提交？ | [登录与授权](server/src/main/java/dev/flowmind/SecurityConfig.java)、[确认工单](server/src/main/java/dev/flowmind/TicketsApi.java)、[工单中心](web/src/Desk.vue) | [权限设计](docs/learning/04-access.md)、[工单流程](docs/learning/08-service-desk.md) |
 | 消息队列断开后如何补发？ | [事务发件箱](server/src/main/java/dev/flowmind/NotificationOutbox.java)、[RabbitMQ 消费者](server/src/main/java/dev/flowmind/RabbitNotifications.java) | [部署与异常验证](docs/learning/09-operations.md) |
+| 如何生成多渠道文案并防止草稿被覆盖？ | [创作页](web/src/ContentStudio.vue)、[生成与过滤](ai/content.py)、[草稿事务与版本校验](server/src/main/java/dev/flowmind/ContentApi.java) | [AI 内容生成](docs/learning/10-content.md) |
 
 ## 系统架构
 
@@ -54,7 +65,7 @@
 flowchart TD
     UI["Vue 3 · TypeScript · Vue Flow"] -->|HTTP / SSE| N[Nginx]
     N --> J["Java 21 · Spring Boot 3"]
-    J -->|问答与工具规划| P["FastAPI · LangGraph · LangChain"]
+    J -->|问答、工具规划与文案生成| P["FastAPI · LangGraph · LangChain"]
     J --> DB[("PostgreSQL · pgvector")]
     J --> R[("Redis 会话与限流")]
     J -->|投递通知| Q["RabbitMQ"]
@@ -72,17 +83,18 @@ Spring Security、JWT 和 Redis 管理登录会话与角色权限。Flyway 维�
 
 | 验证场景 | 实测结果 |
 | --- | --- |
-| Java、Python 与检索回归 | 20 项 Java 测试、21 项 Python 测试、6 个检索样例通过 |
+| Java、Python 与检索回归 | 22 项 Java 测试、26 项 Python 测试、6 个检索样例通过 |
+| 内容创作 | 本地千问生成 3 个渠道的文案，浏览器验证复制、修改和重开。接口验证同企业其他账号不可访问，过期版本写入返回 409 |
 | 同一申请并发确认 | 8 个并发请求仅创建 1 张工单 |
 | 消息队列断连与重放 | 发送失败 2 次后恢复，第 3 次成功。重放 2 条消息未产生额外通知 |
 | Docker Compose 部署 | 六个服务完成 3 轮客服验收，数据库中有 3 张已办结工单和 3 条已读通知 |
 | 服务重启 | 核对账号、知识文档、分块、工单和已读记录数量，重启前后一致 |
 
-截图和工单来自本地测试环境，使用模拟订单。Docker 验收使用规则模式，本地千问另行联调。表中数字来自功能测试，不代表生产流量或线上准确率。可查看 [Java 测试](server/src/test/java/dev/flowmind/)、[检索评测](ai/evaluate_rag.py)和[客服验收脚本](scripts/smoke.mjs)。
+截图和工单来自本地测试环境，使用模拟订单和示例商品。Docker 客服验收使用规则模式，内容创作另接本地千问容器。表中数字来自功能测试，不代表生产流量或线上准确率。可查看 [Java 测试](server/src/test/java/dev/flowmind/)、[检索评测](ai/evaluate_rag.py)和[部署验收脚本](scripts/smoke.mjs)。
 
 ## 快速启动
 
-准备 Node.js 24 和支持 Linux 容器的 Docker Compose。首次构建需要联网。以下命令会启动六个服务并在独立数据卷中创建测试企业、执行客服验收。
+准备 Node.js 24 和支持 Linux 容器的 Docker Compose。首次构建需要联网。以下命令默认启动六个服务，在独立数据卷中创建测试企业并执行客服和文案验收。
 
 ```bash
 git clone https://github.com/m1ngKing/FlowMind.git
@@ -123,7 +135,7 @@ npm.cmd --prefix web ci
 
 ## Docker Compose 独立环境
 
-安装 Node.js 24 和带 Compose 的 Docker，启动 Linux 引擎。从仓库根目录运行 `node scripts/compose.mjs up`，首次构建需要联网。六个服务启动后会创建测试企业并执行客服验收。打开 [15173 工作台](http://127.0.0.1:15173/) 创建自己的企业空间。容器默认使用规则模式，账号和数据独立于 5173 开发环境。
+从仓库根目录运行 `node scripts/compose.mjs up`，打开 [15173 工作台](http://127.0.0.1:15173/) 创建自己的企业空间。账号和数据独立于 5173 开发环境。指定本地文案模型后会启动第七个服务 `copy-model`，仅供[内容创作](http://127.0.0.1:15173/#content)使用，客服仍采用规则模式。
 
 已有镜像时，运行 `node scripts/compose.mjs start` 可直接启动，不拉取镜像或写入测试数据。代码变化后请重新运行 `up`。使用 `node scripts/compose.mjs test` 重跑验收，使用 `node scripts/compose.mjs down` 停止并保留数据。详见[部署与验收记录](docs/learning/09-operations.md)。
 

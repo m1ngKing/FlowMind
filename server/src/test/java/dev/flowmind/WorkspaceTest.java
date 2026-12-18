@@ -100,6 +100,17 @@ class WorkspaceTest {
                 exchange.getResponseBody().write(bytes);
             }
         });
+        ai.createContext("/content", exchange -> {
+            try(exchange) {
+                var input=json.readTree(exchange.getRequestBody());
+                String channel=input.path("product").asText().equals("错位")?"朋友圈":"小红书";
+                var bytes=json.writeValueAsBytes(Map.of("mode","model","tokens",42,"items",
+                    List.of(Map.of("channel",channel,"title","初稿","body","原始正文"))));
+                exchange.getResponseHeaders().set("Content-Type","application/json");
+                exchange.sendResponseHeaders(200,bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
+        });
         ai.start();
         props.add("ai.base-url",()->"http://127.0.0.1:"+ai.getAddress().getPort());
     }
@@ -111,6 +122,49 @@ class WorkspaceTest {
         var result = mvc.perform(post("/api/runs").with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(body))).andExpect(status().is(expected)).andReturn();
         return json.readValue(result.getResponse().getContentAsByteArray(),Run.class);
+    }
+
+    private static final String COPY = """
+        {"product":"旅行杯","facts":"杯身 350 毫升","tone":"自然亲切","channels":["小红书"]}
+        """;
+
+    @Test void draftsArePrivateVersionedAndLeaveGenerationIntact() throws Exception {
+        var data=mvc.perform(post("/api/content").with(authentication(owner)).with(csrf())
+            .contentType(MediaType.APPLICATION_JSON).content(COPY)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.revision").value(1)).andReturn().getResponse().getContentAsByteArray();
+        String id=json.readTree(data).get("id").asText(), path="/api/content/"+id;
+        String edit="""
+            {"revision":1,"items":[{"title":"手动修改","channel":"小红书","body":"轻装出发"}]}
+            """;
+        mvc.perform(put(path).with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content(edit)).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2));
+        mvc.perform(put(path).with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content(edit)).andExpect(status().isConflict());
+        mvc.perform(get(path).with(authentication(owner))).andExpect(jsonPath("$.items[0].title").value("手动修改"));
+        asOwner();
+        assertTrue(store.history(id).answer().reply().contains("原始正文"));
+        assertEquals(42,store.history(id).answer().tokens());
+        var actor=Actor.current();
+        for(String org:List.of(actor.org(),uuid())) {
+            var other=UsernamePasswordAuthenticationToken.authenticated(
+                new Actor(uuid(),org,"member@example.invalid","Member","Org",Actor.Role.ADMIN,0),null,owner.getAuthorities());
+            mvc.perform(get(path).with(authentication(other))).andExpect(status().isNotFound());
+            mvc.perform(get("/api/content").with(authentication(other))).andExpect(jsonPath("$.length()").value(0));
+            mvc.perform(put(path).with(authentication(other)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(edit)).andExpect(status().isNotFound());
+        }
+    }
+
+    @Test void invalidBriefAndWrongChannelDoNotCreateDrafts() throws Exception {
+        for(String data:List.of(COPY.replace("旅行杯"," "),COPY.replace("小红书","未知"),
+            COPY.replace("小红书","小红书\",\"小红书"),COPY.replace("自然亲切","未知")))
+            mvc.perform(post("/api/content").with(authentication(owner)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(data)).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/content").with(authentication(owner)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+            .content(COPY.replace("旅行杯","错位"))).andExpect(status().isBadGateway());
+        mvc.perform(get("/api/content").with(authentication(owner))).andExpect(jsonPath("$.length()").value(0));
+        asOwner();
+        assertTrue(store.runs().isEmpty());
     }
 
     @Test void persistsSuccessAndFailureButRejectsBlank() throws Exception {

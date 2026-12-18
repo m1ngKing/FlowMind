@@ -1,0 +1,22 @@
+services:
+  copy-model:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:bb30a85b3f1963cb1b731c0dc989a6762a5e9cfbb19005796aa0ee9cd8e01ba1
+    command: ["-m", "/models/copy.gguf", "--alias", "flowmind-copy", "--host", "0.0.0.0", "--port", "8080", "-c", "4096", "-np", "1", "-t", "4", "--no-ui"]
+    volumes:
+      - type: bind
+        source: ${FLOWMIND_CONTENT_GGUF:?missing model file}
+        target: /models/copy.gguf
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 36
+    restart: unless-stopped
+  ai:
+    environment:
+      FLOWMIND_CONTENT_URL: http://copy-model:8080/v1
+    depends_on:
+      copy-model: {condition: service_healthy}

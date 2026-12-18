@@ -1,7 +1,7 @@
 // Node 22+. Run from any directory. Credentials and model copies stay outside all build contexts.
 import { randomBytes } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, writeFileSync, copyFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync, copyFileSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -40,13 +40,21 @@ function run(bin,args,capture=false){
   if(cmd.status!==0) process.exit(cmd.status??1)
   return cmd.stdout?.trim()
 }
-const prefix=['compose','--env-file',file]
+const modelConfig='.flowmind/private/content-model.txt'
+const modelPath=process.env.FLOWMIND_CONTENT_GGUF || (existsSync(modelConfig)?readFileSync(modelConfig,'utf8').trim():'')
+const prefix=['compose','--env-file',file,'-f','compose.yaml']
+if(modelPath){
+  process.env.FLOWMIND_CONTENT_GGUF=modelPath.replaceAll('\\','/')
+  prefix.push('-f','compose.content.yaml')
+}
 const compose=(...args)=>run('docker',[...prefix,...args])
 const readCompose=(...args)=>run('docker',[...prefix,...args],true)
 
 async function verifyDeployment(){
   const running=readCompose('ps','--services','--status','running')
-  assert.deepEqual(running.split(/\s+/).sort(),['ai','postgres','rabbit','redis','server','web'])
+  const expected=['ai','postgres','rabbit','redis','server','web']
+  if(modelPath) expected.push('copy-model')
+  assert.deepEqual(running.split(/\s+/).sort(),expected.sort())
   // Check the port belongs to this project before creating test accounts.
   const address=readCompose('port','web','8080')
   assert.equal(address,'127.0.0.1:15173')
@@ -58,7 +66,7 @@ async function verifyDeployment(){
     await res.body?.cancel()
     assert.equal(res.status,status,path+' expected HTTP '+status+', got '+res.status)
   }
-  console.log('OK: six running services, loopback web port and API access checks')
+  console.log('OK: running services, loopback web port and API access checks')
   run(process.execPath,['scripts/smoke.mjs',origin])
   const queues=readCompose('exec','-T','rabbit','rabbitmqctl','-q','list_queues','name','consumers')
   assert.match(queues,/^flowmind\.ticket\.resolved\.v1\s+[1-9]\d*\s*$/m,'Missing ticket notification consumer')

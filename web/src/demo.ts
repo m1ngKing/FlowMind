@@ -98,7 +98,7 @@ export type Run = {
     source: string
     evidence?: Evidence[] | null
     action?: ServiceAction | null
-    mode: 'local' | 'demo' | 'model' | 'agent'
+    mode: 'local' | 'demo' | 'model' | 'agent' | 'content-model' | 'content-local' | 'content-mixed' | 'content-filtered'
     tokens: number | null
     steps: {
       name: string
@@ -118,7 +118,11 @@ export type Workspace = {
   name: string
   readUntil: number
 }
-export const mode = { demo: '本地条款', local: '本地执行', model: '模型回答', agent: '客服 Agent' }
+export const mode = {
+  demo: '本地条款', local: '本地执行', model: '模型回答', agent: '客服 Agent',
+  'content-model': 'AI 文案', 'content-local': '模板文案',
+  'content-mixed': 'AI 与模板文案', 'content-filtered': '风险过滤后使用模板'
+}
 export function newNode(type: Task, i = 0): FlowNode {
   return {
     id: crypto.randomUUID(),
@@ -156,7 +160,7 @@ export async function api<T = void>(path: string, method = 'GET', data?: unknown
       headers: data instanceof FormData ? { 'X-XSRF-TOKEN': headers()['X-XSRF-TOKEN'] } : headers(),
       body: data instanceof FormData ? data : JSON.stringify(data),
       signal: AbortSignal.timeout(
-        path === '/runs' ? 370000 : path.startsWith('/knowledge/') ? 120000 : 15000,
+        path === '/runs' ? 370000 : path.startsWith('/knowledge/') || path === '/content' ? 120000 : 15000,
       ),
     })
   } catch {
