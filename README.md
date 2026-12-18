@@ -72,6 +72,14 @@
 
 查看[统计口径和验收方法](docs/learning/10-weekly.md)、[调度与归档](server/src/main/java/dev/flowmind/WeeklyReports.java)、[摘要生成](ai/weekly.py)和[预览与导出](web/src/Weekly.vue)。
 
+## 多智能体协作
+
+面对本周的客服工单和模拟营销记录，下周先处理什么？分析员选择优先事项，撰写员提出行动和验收方式，审核员检查目标是否一致。如果把跟进未结工单写成了复查已办结工单，规则会退回草稿。撰写员带着上一稿和修改意见重新起草，最多改写两次。
+
+![多智能体协作页展示模拟营销的统计依据、行动计划和三个角色的输出](docs/media/collaboration.png)
+
+三个角色共用本地千问。LangGraph 管理共享状态和条件分支，Java 校验流程并保存团队记录。未通过的末稿会标为需人工复核。详见[协作流程与验收](docs/learning/10-collaboration.md)、[角色实现](ai/collaboration.py)和[权限与记录](server/src/main/java/dev/flowmind/CollaborationApi.java)。
+
 ## 源码导览
 
 从 [Vue 工作流编辑器](web/src/Editor.vue) 保存的节点和连线出发，沿着下表可以跟到一次运行的结果。Java 负责业务权限和流程执行，Python 负责检索处理、模型调用和工具规划。
@@ -91,7 +99,7 @@
 flowchart TD
     UI["Vue 3 · TypeScript · Vue Flow"] -->|HTTP / SSE| N[Nginx]
     N --> J["Java 21 · Spring Boot 3"]
-    J -->|问答、工具规划、文案、报表识别与周报摘要| P["FastAPI · LangGraph · LangChain"]
+    J -->|问答、工具规划、内容生成与多智能体协作| P["FastAPI · LangGraph · LangChain"]
     J --> DB[("PostgreSQL · pgvector")]
     J --> R[("Redis 会话与限流")]
     J -->|投递通知| Q["RabbitMQ"]
@@ -109,7 +117,8 @@ Spring Security、JWT 和 Redis 管理登录会话与角色权限。Flyway 维�
 
 | 验证场景 | 实测结果 |
 | --- | --- |
-| Java、Python 与检索回归 | 26 项 Java 测试、32 项 Python 测试、6 个检索样例通过 |
+| Java、Python 与检索回归 | 27 项 Java 测试、38 项 Python 测试、6 个检索样例通过 |
+| 多智能体协作 | 三个本地模型角色完成团队计划。固定响应测试覆盖改写、规则退回及三稿后停止 |
 | 自动化办公 | 模拟周一调度边界和重复触发，核对周报统计及 Word、Markdown 五个章节 |
 | AI 数据分析 | 四个示例问题经本地模型识别，报表数值与工单、活动记录一致，编辑者访问返回 403 |
 | 营销活动 | 排除 6 位退订者，验证越权与重复审核被拒绝、到期执行和重复消费结果不变 |
@@ -164,7 +173,7 @@ npm.cmd --prefix web ci
 
 ## Docker Compose 独立环境
 
-从仓库根目录运行 `node scripts/compose.mjs up`，打开 [15173 工作台](http://127.0.0.1:15173/) 创建自己的企业空间。账号和数据独立于 5173 开发环境。指定本地文案模型后会启动第七个服务 `copy-model`，供[内容创作](http://127.0.0.1:15173/#content)、[报表识别](http://127.0.0.1:15173/#analytics)和[周报摘要](http://127.0.0.1:15173/#weekly)使用，客服仍采用规则模式。
+从仓库根目录运行 `node scripts/compose.mjs up`，打开 [15173 工作台](http://127.0.0.1:15173/) 创建自己的企业空间。账号和数据独立于 5173 开发环境。指定本地文案模型后会启动第七个服务 `copy-model`，供[内容创作](http://127.0.0.1:15173/#content)、[报表识别](http://127.0.0.1:15173/#analytics)、[周报摘要](http://127.0.0.1:15173/#weekly)和[多智能体协作](http://127.0.0.1:15173/#collaboration)使用，客服仍采用规则模式。
 
 已有镜像时，运行 `node scripts/compose.mjs start` 可直接启动，不拉取镜像或写入测试数据。代码变化后请重新运行 `up`。使用 `node scripts/compose.mjs test` 重跑验收，使用 `node scripts/compose.mjs down` 停止并保留数据。详见[部署与验收记录](docs/learning/09-operations.md)。
 

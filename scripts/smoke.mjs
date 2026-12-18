@@ -140,3 +140,22 @@ assert.ok((await desk('/weekly')).next>Date.now())
 await desk('/weekly/schedule','PUT',{enabled:false})
 assert.equal((await desk('/weekly')).next,null)
 console.log('OK: weekly totals, role checks, archive and schedule. AI summary:',weekly.ai)
+
+const task = {source:'current',focus:'marketing'}
+await buyer('/collaborations','GET',undefined,403)
+await buyer('/collaborations','POST',task,403)
+await desk('/collaborations','POST',{...task,source:'unknown'},400)
+const teamPlan = await desk('/collaborations','POST',task)
+assert.deepEqual(teamPlan.input.stats,weekly.stats)
+const {steps,approved} = teamPlan.result
+assert.equal(steps[0].role,'analyst')
+assert.match(steps[0].output,/模拟营销/)
+assert.ok([3,5,7].includes(steps.length))
+for(let i=1;i<steps.length;i+=2){
+  assert.equal(steps[i].role,'writer')
+  assert.equal(steps[i+1].role,'reviewer')
+  assert.equal(steps[i+1].decision,i+2===steps.length && approved?'approve':'revise')
+}
+if(!approved) assert.equal(steps.length,7)
+assert.deepEqual(await desk('/collaborations'),[teamPlan])
+console.log('OK: collaboration permissions, evidence, review and history', steps.map(s=>s.mode), approved)

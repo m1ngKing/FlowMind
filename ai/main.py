@@ -24,6 +24,7 @@ from knowledge import router as knowledge_router
 from content import Brief, compose, content_model
 from analytics_plan import Question, classify
 from weekly import Totals, summarize
+from collaboration import Task, collaborate
 from agent import Inquiry, plan
 
 app = FastAPI(title="FlowMind AI")
@@ -161,6 +162,15 @@ async def generate(state: State, client):
 
 
 active: dict[UUID, asyncio.Task] = {}
+
+
+@app.post("/collaborations")
+async def collaboration(request: Task):
+    host = urlparse(os.getenv("FLOWMIND_CONTENT_URL", "")).hostname
+    factory = content_model(make_model if model_info()["location"] == "loopback" else None)
+    if host and host not in ("copy-model", "localhost", "127.0.0.1", "::1"):
+        factory = None
+    return await collaborate(request, factory)
 
 
 @app.post("/weekly")

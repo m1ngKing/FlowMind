@@ -131,6 +131,7 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.GET,"/api/knowledge/**").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/knowledge/search").authenticated()
                 .requestMatchers("/api/knowledge/**").hasAnyRole("OWNER","ADMIN","EDITOR")
+                .requestMatchers("/api/collaborations").hasAnyRole("OWNER","ADMIN")
                 .requestMatchers("/api/weekly","/api/weekly/**").hasAnyRole("OWNER","ADMIN")
                 .requestMatchers("/api/analytics").hasAnyRole("OWNER","ADMIN")
                 .requestMatchers("/api/campaigns/*/review").hasAnyRole("OWNER","ADMIN")

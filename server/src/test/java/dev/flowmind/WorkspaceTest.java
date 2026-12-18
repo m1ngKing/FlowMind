@@ -56,6 +56,19 @@ class WorkspaceTest {
     @DynamicPropertySource
     static void stub(DynamicPropertyRegistry props) throws IOException {
         ai = HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        ai.createContext("/collaborations", exchange -> {
+            try(exchange) {
+                var input=json.readTree(exchange.getRequestBody());
+                boolean approved=!"marketing".equals(input.get("focus").asText());
+                var data=json.writeValueAsBytes(new CollaborationApi.Result(approved,List.of(
+                    new CollaborationApi.Step("analyst",0,"model","分析",""),
+                    new CollaborationApi.Step("writer",1,"model","初稿",""),
+                    new CollaborationApi.Step("reviewer",1,"model","通过","approve"))));
+                exchange.getResponseHeaders().set("Content-Type","application/json");
+                exchange.sendResponseHeaders(200,data.length);
+                exchange.getResponseBody().write(data);
+            }
+        });
         ai.createContext("/analytics/plan", exchange -> {
             try(exchange) {
                 String report=json.readTree(exchange.getRequestBody()).get("question").asText();
@@ -136,6 +149,20 @@ class WorkspaceTest {
     private static final String COPY = """
         {"product":"旅行杯","facts":"杯身 350 毫升","tone":"自然亲切","channels":["小红书"]}
         """;
+
+    @Test void collaborationRequiresDataAndConsistentReview() throws Exception {
+        for(var entry:Map.of("current/auto",400,"sample/marketing",502,"sample/auto",200).entrySet()) {
+            String[] pair=entry.getKey().split("/");
+            mvc.perform(post("/api/collaborations").with(authentication(owner)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("source",pair[0],"focus",pair[1]))))
+                .andExpect(status().is(entry.getValue()));
+        }
+        mvc.perform(get("/api/collaborations").with(authentication(owner))).andExpect(jsonPath("$.length()").value(1));
+        var other=UsernamePasswordAuthenticationToken.authenticated(
+            new Actor(uuid(),uuid(),"test@example.invalid","Test","Org",Actor.Role.ADMIN,0),null,owner.getAuthorities());
+        mvc.perform(get("/api/collaborations").with(authentication(other))).andExpect(jsonPath("$.length()").value(0));
+    }
 
     @Autowired WeeklyReports weekly;
 
