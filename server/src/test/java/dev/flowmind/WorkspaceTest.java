@@ -128,6 +128,31 @@ class WorkspaceTest {
         {"product":"旅行杯","facts":"杯身 350 毫升","tone":"自然亲切","channels":["小红书"]}
         """;
 
+    @Autowired Campaigns campaigns;
+
+    @Test void campaignRequiresReviewAndCannotRunEarlyOrTwice() throws Exception {
+        var draft=mvc.perform(post("/api/content").with(authentication(owner)).with(csrf())
+            .contentType(MediaType.APPLICATION_JSON).content(COPY)).andReturn().getResponse();
+        var id=UUID.fromString(json.readTree(draft.getContentAsByteArray()).get("id").asText());
+        asOwner();
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            ()->campaigns.submit(new Campaigns.Submission(id,2,"小红书","未购买",0)));
+        String key=campaigns.submit(new Campaigns.Submission(id,1,"小红书","全部订阅者",
+            System.currentTimeMillis()+60000)).get("id");
+        campaigns.simulate(key);
+        assertEquals("PENDING",campaigns.board().campaigns().get(0).state());
+        campaigns.review(UUID.fromString(key),new Campaigns.Review(true));
+        campaigns.simulate(key);
+        assertEquals("READY",campaigns.board().campaigns().get(0).state());
+        db.update("update campaigns set scheduled=0 where id=?",key);
+        campaigns.simulate(key);
+        var done=campaigns.board().campaigns().get(0);
+        assertEquals(54,done.audience());
+        assertEquals("DONE",done.state());
+        campaigns.simulate(key);
+        assertEquals(done,campaigns.board().campaigns().get(0));
+    }
+
     @Test void draftsArePrivateVersionedAndLeaveGenerationIntact() throws Exception {
         var data=mvc.perform(post("/api/content").with(authentication(owner)).with(csrf())
             .contentType(MediaType.APPLICATION_JSON).content(COPY)).andExpect(status().isOk())

@@ -16,6 +16,7 @@ import {
   Database,
   Ellipsis,
   Feather,
+  Megaphone,
   FileText,
   History,
   Headset,
@@ -55,6 +56,7 @@ import {
 import RunInfo from './RunInfo.vue'
 import Studio from './Studio.vue'
 import ContentStudio from './ContentStudio.vue'
+import Campaigns from './Campaigns.vue'
 import Team from './Team.vue'
 import Desk from './Desk.vue'
 import Library from './Library.vue'
@@ -67,6 +69,7 @@ const groups = [
       { name: '工作台', icon: LayoutDashboard },
       { name: 'AI 对话', icon: MessagesSquare },
       { name: '内容创作', icon: Feather },
+      ...(editable.value ? [{ name: '营销活动', icon: Megaphone }] : []),
       { name: '我的应用', icon: Boxes },
     ],
   },
@@ -120,7 +123,8 @@ const docs = computed(() =>
     (d.title + d.keywords + d.body).toLowerCase().includes(docSearch.value.trim().toLowerCase()),
   ),
 )
-const activeId = ref(location.hash === '#content' ? '' : location.hash.slice(1)),
+const marketing = location.hash === '#campaigns' && editable.value
+const activeId = ref(marketing || location.hash === '#content' ? '' : location.hash.slice(1)),
   active = computed(() => profile.value.apps.find((a) => a.id === activeId.value))
 const jump = ref<Run>()
 const unread = computed(() =>
@@ -202,7 +206,7 @@ async function refresh() {
   }
 }
 onMounted(refresh)
-const page = ref(location.hash === '#content' ? '内容创作' : activeId.value === 'chat' ? 'AI 对话' : activeId.value ? '应用空间' : '工作台')
+const page = ref(marketing ? '营销活动' : location.hash === '#content' ? '内容创作' : activeId.value === 'chat' ? 'AI 对话' : activeId.value ? '应用空间' : '工作台')
 const collapsed = ref(false)
 const mobile = ref(false)
 const narrow = window.matchMedia('(max-width: 850px)')
@@ -234,7 +238,7 @@ function go(to: string) {
   }
   activeId.value = ''
   jump.value = undefined
-  history.replaceState(null, '', to === '内容创作' ? '#content' : location.pathname)
+  history.replaceState(null, '', to === '营销活动' ? '#campaigns' : to === '内容创作' ? '#content' : location.pathname)
   page.value = to
   document.title = 'FlowMind · ' + to
   state.value = '全部状态'
@@ -303,6 +307,7 @@ function view(app: Entry, run?: Run, classic = false) {
   document.title = 'FlowMind · ' + app.name
 }
 function followLink() {
+  if (location.hash === '#campaigns' && editable.value) return go('营销活动')
   if (location.hash === '#content') return go('内容创作')
   const linked = apps.value.find((a) => a.id === location.hash.slice(1))
   if (linked) view(linked, undefined, true)
@@ -564,7 +569,8 @@ async function upload(event: Event) {
             @classic="view(apps.find(a => a.id === 'copy')!, undefined, true)" />
         </KeepAlive>
         <template v-if="ready && page !== '内容创作'">
-          <Team v-if="page === '成员管理' && manager" />
+          <Campaigns v-if="page === '营销活动' && editable" @write="go('内容创作')" />
+          <Team v-else-if="page === '成员管理' && manager" />
           <Desk
             v-else-if="page === '工单中心'"
             :key="openNumber"

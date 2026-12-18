@@ -79,3 +79,32 @@ assert.equal((await buyer(copyPath,'PUT',edit)).revision,2)
 await buyer(copyPath,'PUT',edit,409)
 assert.deepEqual((await buyer(copyPath)).items,edit.items)
 console.log('OK: content ('+copy.mode+'), original facts, draft isolation, editing and stale revision rejection')
+
+const campaign = { draft:copy.id,revision:2,channel:brief.channels[0],segment:'全部订阅者' }
+await desk('/campaigns','POST',campaign,404)
+await buyer('/campaigns','POST',{...campaign,revision:1},409)
+const rejected = await buyer('/campaigns','POST',campaign)
+const review = id => '/campaigns/'+id+'/review'
+await buyer(review(rejected.id),'POST',{approve:true},403)
+await desk(review(rejected.id),'POST',{approve:false})
+await desk(review(rejected.id),'POST',{approve:true},409)
+const scheduled = Date.now()+4500
+const submitted = await buyer('/campaigns','POST',{...campaign,scheduled})
+await desk(review(submitted.id),'POST',{approve:true})
+const results = async () => (await buyer('/campaigns')).campaigns
+for(let i=0;i<25;i++){
+  const start = Date.now()
+  const rows = await results()
+  const row = rows.find(c=>c.id===submitted.id)
+  if(start<scheduled && Date.now()<scheduled) assert.equal(row.state,'READY')
+  if(row.state==='DONE') break
+  await delay(1000)
+}
+const activities = await results()
+assert.equal(activities.find(c=>c.id===rejected.id).state,'REJECTED')
+const completed = activities.find(c=>c.id===submitted.id)
+assert.equal(completed.state,'DONE')
+assert.equal(completed.title,edit.items[0].title)
+assert.equal(completed.audience,54)
+assert.ok(completed.clicks<=completed.reached && completed.reached<=completed.audience)
+console.log('OK: campaign review permissions, rejection, scheduling, opt-outs and simulated metrics')
