@@ -18,6 +18,7 @@ import {
   Feather,
   Megaphone,
   ChartColumn,
+  CalendarDays,
   FileText,
   History,
   Headset,
@@ -59,6 +60,7 @@ import Studio from './Studio.vue'
 import ContentStudio from './ContentStudio.vue'
 import Campaigns from './Campaigns.vue'
 const Analytics = defineAsyncComponent(() => import('./Analytics.vue'))
+const Weekly = defineAsyncComponent(() => import('./Weekly.vue'))
 import Team from './Team.vue'
 import Desk from './Desk.vue'
 import Library from './Library.vue'
@@ -73,6 +75,7 @@ const groups = [
       { name: '内容创作', icon: Feather },
       ...(editable.value ? [{ name: '营销活动', icon: Megaphone }] : []),
       ...(manager.value ? [{ name: '数据分析', icon: ChartColumn }] : []),
+      ...(manager.value ? [{ name: '自动化办公', icon: CalendarDays }] : []),
       { name: '我的应用', icon: Boxes },
     ],
   },
@@ -127,6 +130,7 @@ const docs = computed(() =>
   ),
 )
 function linkedPage() {
+  if (location.hash === '#weekly' && manager.value) return '自动化办公'
   if (location.hash === '#analytics' && manager.value) return '数据分析'
   if (location.hash === '#campaigns' && editable.value) return '营销活动'
   if (location.hash === '#content') return '内容创作'
@@ -245,7 +249,7 @@ function go(to: string) {
   }
   activeId.value = ''
   jump.value = undefined
-  const hashes: Record<string,string> = { 数据分析:'#analytics', 营销活动:'#campaigns', 内容创作:'#content' }
+  const hashes: Record<string,string> = { 自动化办公:'#weekly', 数据分析:'#analytics', 营销活动:'#campaigns', 内容创作:'#content' }
   history.replaceState(null, '', hashes[to] || location.pathname)
   page.value = to
   document.title = 'FlowMind · ' + to
@@ -577,7 +581,8 @@ async function upload(event: Event) {
             @classic="view(apps.find(a => a.id === 'copy')!, undefined, true)" />
         </KeepAlive>
         <template v-if="ready && page !== '内容创作'">
-          <Analytics v-if="page === '数据分析' && manager" />
+          <Weekly v-if="page === '自动化办公' && manager" />
+          <Analytics v-else-if="page === '数据分析' && manager" />
           <Campaigns v-else-if="page === '营销活动' && editable" @write="go('内容创作')" />
           <Team v-else-if="page === '成员管理' && manager" />
           <Desk

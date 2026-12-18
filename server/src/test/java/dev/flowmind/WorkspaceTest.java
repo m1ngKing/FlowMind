@@ -137,6 +137,41 @@ class WorkspaceTest {
         {"product":"旅行杯","facts":"杯身 350 毫升","tone":"自然亲切","channels":["小红书"]}
         """;
 
+    @Autowired WeeklyReports weekly;
+
+    @Test void weeklyRollsOverAtShanghaiMondayAndArchivesOnce() {
+        String org=Actor.current().org();
+        var before=java.time.Instant.parse("2026-12-21T00:59:59Z");
+        var due=before.plusSeconds(1);
+        weekly.configure(org,true,before);
+        assertEquals(due.toEpochMilli(),weekly.next(org));
+        weekly.runDue(before);
+        assertTrue(weekly.history(org).isEmpty());
+        weekly.runDue(due);
+        weekly.runDue(due);
+        var saved=weekly.history(org);
+        assertEquals(1,saved.size());
+        assertEquals("2026-12-14",saved.getFirst().start());
+        assertEquals("2026-12-20",saved.getFirst().end());
+        assertTrue(saved.getFirst().automatic());
+        assertFalse(saved.getFirst().ai());
+        assertEquals(due.plusSeconds(604800).toEpochMilli(),weekly.next(org));
+        weekly.configure(org,false,due);
+        assertNull(weekly.next(org));
+        weekly.generate(org,true,due,due.toEpochMilli());
+        assertEquals(1,weekly.history(org).size());
+    }
+
+    @Test void weeklyExcludesOtherTeamsAndOnlyUsesCompletedMetrics() {
+        String org=Actor.current().org();
+        for(int i=0;i<4;i++) db.update("""
+            insert into campaigns(id,org_id,creator,title,body,channel,segment,audience,created,scheduled,next_attempt,state,reached,clicks)
+            values(?,?,?,'a','b','朋友圈','复购客户',20,?,0,0,?,10,3)
+            """,uuid(),i==2?uuid():org,Actor.current().id(),i==3?200:100,i==1?"REJECTED":"DONE");
+        assertEquals(new WeeklyReports.Stats(0,0,0,2,1,10,3),weekly.totals(org,100,200));
+        assertTrue(weekly.history(uuid()).isEmpty());
+    }
+
     @Test void analyticsOnlyReadsCompletedActivityInsideOrgAndWindow() throws Exception {
         var org=Actor.current().org();
         long now=System.currentTimeMillis();

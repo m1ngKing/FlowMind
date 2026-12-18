@@ -23,6 +23,7 @@ from typing import Annotated
 from knowledge import router as knowledge_router
 from content import Brief, compose, content_model
 from analytics_plan import Question, classify
+from weekly import Totals, summarize
 from agent import Inquiry, plan
 
 app = FastAPI(title="FlowMind AI")
@@ -160,6 +161,15 @@ async def generate(state: State, client):
 
 
 active: dict[UUID, asyncio.Task] = {}
+
+
+@app.post("/weekly")
+async def weekly_note(request: Totals):
+    # Scheduled summaries never opt into a remote chat provider.
+    host = urlparse(os.getenv("FLOWMIND_CONTENT_URL", "")).hostname
+    if host and host not in ("copy-model", "localhost", "127.0.0.1", "::1"):
+        return None
+    return await summarize(request, content_model(make_model if model_info()["location"] == "loopback" else None))
 
 
 @app.post("/analytics/plan")

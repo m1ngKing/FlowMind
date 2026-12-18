@@ -110,5 +110,5 @@
   - [x] 验证草稿隔离、旧版本写入冲突、生成失败处理和原有客服流程
 - [x] [营销自动化](docs/learning/10-campaigns.md)　筛选客户，审核文案，定时模拟触达并统计结果
 - [x] [AI 数据分析助手](docs/learning/10-analytics.md)　通过受限只读查询生成工单和营销图表，核对统计与原始记录
-- [ ] 自动化办公　汇总工单并导出周报
+- [x] [自动化办公](docs/learning/10-weekly.md)　汇总工单和营销数据，定时生成周报并导出 Word 和 Markdown
 - [ ] 多智能体协作　用 LangGraph 串联分析、撰写与审核

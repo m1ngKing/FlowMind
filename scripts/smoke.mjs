@@ -125,3 +125,18 @@ for (const [data,label] of [[channels,completed.channel],[segments,completed.seg
   assert.match(data.sql,/org_id=\?/)
 }
 console.log('OK: verified four analytics reports, access and range', [counts,totals,channels,segments].map(d=>d.plan.mode))
+
+await buyer('/weekly','GET',undefined,403)
+await buyer('/weekly/schedule','PUT',{enabled:true},403)
+assert.deepEqual(await desk('/weekly'),{next:null,reports:[]})
+await desk('/weekly','POST',{period:'unknown'},400)
+const weekly = await desk('/weekly','POST',{period:'current'})
+assert.deepEqual(weekly.stats,{waiting:0,active:0,resolved:1,campaigns:2,completed:1,
+  reached:completed.reached,clicks:completed.clicks})
+assert.ok(weekly.summary && weekly.action)
+assert.deepEqual((await desk('/weekly')).reports,[weekly])
+await desk('/weekly/schedule','PUT',{enabled:true})
+assert.ok((await desk('/weekly')).next>Date.now())
+await desk('/weekly/schedule','PUT',{enabled:false})
+assert.equal((await desk('/weekly')).next,null)
+console.log('OK: weekly totals, role checks, archive and schedule. AI summary:',weekly.ai)

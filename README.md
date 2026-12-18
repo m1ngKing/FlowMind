@@ -64,6 +64,14 @@
 
 详见[四种问法与验证步骤](docs/learning/10-analytics.md)、[问题分类](ai/analytics_plan.py)、[只读查询](server/src/main/java/dev/flowmind/AnalyticsApi.java)和[ECharts 图表](web/src/Analytics.vue)。
 
+## 自动化办公
+
+在「自动化办公」选择本周或上周，一键生成运营周报。Java 汇总团队工单与模拟营销数据，本地千问根据业务状态撰写摘要和建议。所有者或管理员可开启每周一上午 9 点（北京时间）自动归档，核对后下载 Word 或 Markdown。
+
+![运营周报展示团队工单、模拟营销统计、下周建议和定时任务设置](docs/media/weekly.png)
+
+查看[统计口径和验收方法](docs/learning/10-weekly.md)、[调度与归档](server/src/main/java/dev/flowmind/WeeklyReports.java)、[摘要生成](ai/weekly.py)和[预览与导出](web/src/Weekly.vue)。
+
 ## 源码导览
 
 从 [Vue 工作流编辑器](web/src/Editor.vue) 保存的节点和连线出发，沿着下表可以跟到一次运行的结果。Java 负责业务权限和流程执行，Python 负责检索处理、模型调用和工具规划。
@@ -83,7 +91,7 @@
 flowchart TD
     UI["Vue 3 · TypeScript · Vue Flow"] -->|HTTP / SSE| N[Nginx]
     N --> J["Java 21 · Spring Boot 3"]
-    J -->|问答、工具规划、文案与报表识别| P["FastAPI · LangGraph · LangChain"]
+    J -->|问答、工具规划、文案、报表识别与周报摘要| P["FastAPI · LangGraph · LangChain"]
     J --> DB[("PostgreSQL · pgvector")]
     J --> R[("Redis 会话与限流")]
     J -->|投递通知| Q["RabbitMQ"]
@@ -101,7 +109,8 @@ Spring Security、JWT 和 Redis 管理登录会话与角色权限。Flyway 维�
 
 | 验证场景 | 实测结果 |
 | --- | --- |
-| Java、Python 与检索回归 | 24 项 Java 测试、29 项 Python 测试、6 个检索样例通过 |
+| Java、Python 与检索回归 | 26 项 Java 测试、32 项 Python 测试、6 个检索样例通过 |
+| 自动化办公 | 模拟周一调度边界和重复触发，核对周报统计及 Word、Markdown 五个章节 |
 | AI 数据分析 | 四个示例问题经本地模型识别，报表数值与工单、活动记录一致，编辑者访问返回 403 |
 | 营销活动 | 排除 6 位退订者，验证越权与重复审核被拒绝、到期执行和重复消费结果不变 |
 | 内容创作 | 本地千问生成 3 个渠道的文案，浏览器验证复制、修改和重开。接口验证同企业其他账号不可访问，过期版本写入返回 409 |
@@ -155,7 +164,7 @@ npm.cmd --prefix web ci
 
 ## Docker Compose 独立环境
 
-从仓库根目录运行 `node scripts/compose.mjs up`，打开 [15173 工作台](http://127.0.0.1:15173/) 创建自己的企业空间。账号和数据独立于 5173 开发环境。指定本地文案模型后会启动第七个服务 `copy-model`，供[内容创作](http://127.0.0.1:15173/#content)和[报表识别](http://127.0.0.1:15173/#analytics)使用，客服仍采用规则模式。
+从仓库根目录运行 `node scripts/compose.mjs up`，打开 [15173 工作台](http://127.0.0.1:15173/) 创建自己的企业空间。账号和数据独立于 5173 开发环境。指定本地文案模型后会启动第七个服务 `copy-model`，供[内容创作](http://127.0.0.1:15173/#content)、[报表识别](http://127.0.0.1:15173/#analytics)和[周报摘要](http://127.0.0.1:15173/#weekly)使用，客服仍采用规则模式。
 
 已有镜像时，运行 `node scripts/compose.mjs start` 可直接启动，不拉取镜像或写入测试数据。代码变化后请重新运行 `up`。使用 `node scripts/compose.mjs test` 重跑验收，使用 `node scripts/compose.mjs down` 停止并保留数据。详见[部署与验收记录](docs/learning/09-operations.md)。
 
