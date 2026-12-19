@@ -69,35 +69,6 @@ await buyer(copyPath,'PUT',edit,409)
 assert.deepEqual((await buyer(copyPath)).items,edit.items)
 console.log('OK: content ('+copy.mode+'), original facts, draft isolation, editing and stale revision rejection')
 
-const campaign = { draft:copy.id,revision:2,channel:brief.channels[0],segment:'全部订阅者' }
-await desk('/campaigns','POST',campaign,404)
-await buyer('/campaigns','POST',{...campaign,revision:1},409)
-const rejected = await buyer('/campaigns','POST',campaign)
-const review = id => '/campaigns/'+id+'/review'
-await buyer(review(rejected.id),'POST',{approve:true},403)
-await desk(review(rejected.id),'POST',{approve:false})
-await desk(review(rejected.id),'POST',{approve:true},409)
-const scheduled = Date.now()+4500
-const submitted = await buyer('/campaigns','POST',{...campaign,scheduled})
-await desk(review(submitted.id),'POST',{approve:true})
-const results = async () => (await buyer('/campaigns')).campaigns
-for(let i=0;i<25;i++){
-  const start = Date.now()
-  const rows = await results()
-  const row = rows.find(c=>c.id===submitted.id)
-  if(start<scheduled && Date.now()<scheduled) assert.equal(row.state,'READY')
-  if(row.state==='DONE') break
-  await delay(1000)
-}
-const activities = await results()
-assert.equal(activities.find(c=>c.id===rejected.id).state,'REJECTED')
-const completed = activities.find(c=>c.id===submitted.id)
-assert.equal(completed.state,'DONE')
-assert.equal(completed.title,edit.items[0].title)
-assert.equal(completed.audience,54)
-assert.ok(completed.clicks<=completed.reached && completed.reached<=completed.audience)
-console.log('OK: campaign review permissions, rejection, scheduling, opt-outs and simulated metrics')
-
 const report = question => desk('/analytics','POST',{question})
 await buyer('/analytics','POST',{question:'工单状态'},403)
 await desk('/analytics','POST',{question:'今天的销售额'},400)
@@ -105,12 +76,11 @@ const counts = await report('近 7 天工单状态分布')
 assert.equal(counts.plan.days,7)
 assert.deepEqual(counts.rows.map(row=>[row.label,row.count]),[['已办结',1]])
 const totals = await report('营销活动审核状态')
-assert.deepEqual(totals.rows.map(r=>r.label).sort(),['已驳回','模拟完成'].sort())
 const channels = await report('各渠道点击率是多少？')
 const segments = await report('近 30 天客户分群效果')
 assert.equal(segments.plan.days,30)
-for (const [data,label] of [[channels,completed.channel],[segments,completed.segment]]) {
-  assert.deepEqual(data.rows,[{label,count:1,reached:completed.reached,clicks:completed.clicks}])
+for (const data of [totals,channels,segments]) {
+  assert.deepEqual(data.rows,[])
   assert.match(data.sql,/org_id=\?/)
 }
 console.log('OK: verified four analytics reports, access and range', [counts,totals,channels,segments].map(d=>d.plan.mode))
@@ -120,8 +90,7 @@ await buyer('/weekly/schedule','PUT',{enabled:true},403)
 assert.deepEqual(await desk('/weekly'),{next:null,reports:[]})
 await desk('/weekly','POST',{period:'unknown'},400)
 const weekly = await desk('/weekly','POST',{period:'current'})
-assert.deepEqual(weekly.stats,{waiting:0,active:0,resolved:1,campaigns:2,completed:1,
-  reached:completed.reached,clicks:completed.clicks})
+assert.deepEqual(weekly.stats,{waiting:0,active:0,resolved:1,campaigns:0,completed:0,reached:0,clicks:0})
 assert.ok(weekly.summary && weekly.action)
 assert.deepEqual((await desk('/weekly')).reports,[weekly])
 await desk('/weekly/schedule','PUT',{enabled:true})
@@ -130,7 +99,7 @@ await desk('/weekly/schedule','PUT',{enabled:false})
 assert.equal((await desk('/weekly')).next,null)
 console.log('OK: weekly totals, role checks, archive and schedule. AI summary:',weekly.ai)
 
-const task = {source:'current',focus:'marketing'}
+const task = {source:'current',focus:'support'}
 await buyer('/collaborations','GET',undefined,403)
 await buyer('/collaborations','POST',task,403)
 await desk('/collaborations','POST',{...task,source:'unknown'},400)
@@ -138,7 +107,7 @@ const teamPlan = await desk('/collaborations','POST',task)
 assert.deepEqual(teamPlan.input.stats,weekly.stats)
 const {steps,approved} = teamPlan.result
 assert.equal(steps[0].role,'analyst')
-assert.match(steps[0].output,/模拟营销/)
+assert.match(steps[0].output,/团队工单/)
 assert.ok([3,5,7].includes(steps.length))
 for(let i=1;i<steps.length;i+=2){
   assert.equal(steps[i].role,'writer')

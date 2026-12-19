@@ -29,14 +29,14 @@ const current = computed(() => board.value?.reports.find(r => r.id === selected.
 const time = (ms: number) => new Date(ms).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
 const span = (r: Report) => r.start + ' 至 ' + r.end
 const source = (r: Report) => (r.automatic ? '定时生成' : '手动生成') + ' · ' + (r.ai ? 'AI 摘要' : '模板摘要')
-const scope = '按北京时间和创建日期统计，状态取自生成时。工单只含已转交企业的记录。触达和点击只统计模拟完成的活动，同一客户可重复计入。'
+const scope = '按北京时间和创建日期统计，状态取自生成时。工单只含已转交企业的记录。'
 function sections(r: Report) {
   const s = r.stats
   const rate = s.reached ? (100*s.clicks/s.reached).toFixed(1)+'%' : '暂无'
   return [
     ['本周摘要',r.summary],
     ['团队工单', '新增 '+(s.waiting+s.active+s.resolved)+' 单，待接单 '+s.waiting+' 单，处理中 '+s.active+' 单，已办结 '+s.resolved+' 单。'],
-    ['模拟营销','新增 '+s.campaigns+' 场，模拟完成 '+s.completed+' 场。触达 '+s.reached+' 人次，点击 '+s.clicks+' 人次，点击率 '+rate+'。'],
+    ...(s.campaigns ? [['历史模拟活动','新增 '+s.campaigns+' 场，模拟完成 '+s.completed+' 场。触达 '+s.reached+' 人次，点击 '+s.clicks+' 人次，点击率 '+rate+'。']] : []),
     ['下周建议',r.action],
     ['统计口径',scope],
   ]
@@ -99,7 +99,7 @@ async function download(word: boolean) {
 <template>
   <section class="weekly">
     <div class="row">
-      <div><h1>自动化办公</h1><p>运营周报 · 汇总团队工单与模拟营销活动</p></div>
+      <div><h1>自动化办公</h1><p>运营周报 · 汇总团队工单与处理进度</p></div>
       <button class="btn secondary" :disabled="!!busy" @click="run('正在刷新…',refresh)"><RefreshCw/>刷新</button>
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>

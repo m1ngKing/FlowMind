@@ -8,7 +8,7 @@ import { SVGRenderer } from 'echarts/renderers'
 import { api } from './demo'
 
 use([BarChart, GridComponent, SVGRenderer])
-const examples = ['近 7 天工单状态分布', '各渠道点击率是多少？', '近 30 天客户分群效果', '营销活动审核状态']
+const examples = ['近 7 天工单状态分布', '近 30 天工单状态分布', '全部工单状态分布']
 const titles = { tickets: '工单状态分布', campaigns: '活动状态分布', channels: '各渠道模拟效果', segments: '各客群模拟效果' }
 type Row = { label: string; count: number; reached: number; clicks: number }
 type Report = {
@@ -76,7 +76,7 @@ async function ask(text: string) {
 
 <template>
   <section class="analysis">
-    <div><h1>数据分析</h1><p>仅查询本企业的团队工单与营销活动 · 支持近 7 天、近 30 天或全部时间</p></div>
+    <div><h1>数据分析</h1><p>仅查询本企业的团队工单与历史数据 · 支持近 7 天、近 30 天或全部时间</p></div>
     <div class="panel">
       <form @submit.prevent="ask(question)">
         <input v-model="question" :disabled="loading" aria-label="分析问题" required maxlength="200"
@@ -93,7 +93,7 @@ async function ask(text: string) {
       <h2><ChartColumn />{{ titles[result.plan.report] }}</h2>
       <p>{{ result.plan.mode === 'model' ? 'AI 识别' : '规则识别' }} · 按创建时间统计 ·
         {{ result.since ? time(result.since)+' 至 ' : '全部时间，截至 ' }}{{ time(result.until) }}</p>
-      <p v-if="!result.rows.length" role="status">所选范围暂无{{ performance ? '已完成的营销活动' : '数据' }}。可以换个时间范围再试。</p>
+      <p v-if="!result.rows.length" role="status">所选范围暂无{{ performance ? '历史模拟数据' : '数据' }}。可以换个时间范围再试。</p>
       <template v-else>
         <strong role="status">共 {{ total.count }} {{ unit }}
           <template v-if="performance"> · 触达 {{ total.reached }} 人次 · 点击 {{ total.clicks }} 人次 · 总点击率 {{ rate(total) }}</template>

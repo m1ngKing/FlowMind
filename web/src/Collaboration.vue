@@ -85,7 +85,7 @@ onMounted(() => load())
 <template>
   <section class="collab">
     <div class="spread">
-      <div><h1>多智能体协作</h1><p>用团队工单与模拟营销数据，制定下周行动计划</p></div>
+      <div><h1>多智能体协作</h1><p>根据团队运营数据，制定下周行动计划</p></div>
       <button class="btn secondary" :disabled="!!busy" @click="load()"><RefreshCw/>刷新记录</button>
     </div>
     <div class="panel">
@@ -103,7 +103,7 @@ onMounted(() => load())
         </label>
         <label>分析重点
           <select v-model="focus" :disabled="!!busy">
-            <option v-for="(name,key) in focuses" :key="key" :value="key">{{ name }}</option>
+            <option v-for="(name,key) in { auto: focuses.auto, support: focuses.support }" :key="key" :value="key">{{ name }}</option>
           </select>
         </label>
         <button class="btn primary" :disabled="!!busy"><Play/>开始协作</button>
@@ -128,7 +128,7 @@ onMounted(() => load())
         </div>
         <h3>协作依据</h3>
         <p>工单 · 待接单 {{ stats.waiting }}，处理中 {{ stats.active }}，已办结 {{ stats.resolved }}</p>
-        <p>营销 · 新增 {{ stats.campaigns }} 场，模拟完成 {{ stats.completed }} 场，触达 {{ stats.reached }} 人次，点击 {{ stats.clicks }} 人次</p>
+        <p v-if="stats.campaigns">历史模拟活动 · 新增 {{ stats.campaigns }} 场，模拟完成 {{ stats.completed }} 场，触达 {{ stats.reached }} 人次，点击 {{ stats.clicks }} 人次</p>
       </article>
       <div class="panel">
         <h2><ListChecks/>协作过程 · {{ steps.length }} 步</h2>

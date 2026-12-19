@@ -127,9 +127,9 @@ class WeeklyReports {
         boolean model=note!=null && note.summary()!=null && !note.summary().isBlank() &&
             note.action()!=null && !note.action().isBlank();
         if(!model) {
-            String summary=empty?"该时段暂无团队工单或营销活动。":
+            String summary=empty?"该时段暂无运营记录。":
                 "新增团队工单 "+(stats.waiting()+stats.active()+stats.resolved())+" 单，已办结 "+stats.resolved()+
-                " 单。新增营销活动 "+stats.campaigns()+" 场，其中 "+stats.completed()+" 场已完成模拟。";
+                " 单。"+(stats.campaigns()>0?"历史模拟活动 "+stats.campaigns()+" 场，其中 "+stats.completed()+" 场已完成模拟。":"");
             note=new Note(summary,empty?"有业务记录后可重新生成。":stats.waiting()+stats.active()>0?
                 "优先跟进待接单和处理中工单，并核对回复进度。":"复核已完成事项，整理下周工作清单。");
         }

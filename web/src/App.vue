@@ -16,7 +16,6 @@ import {
   Database,
   Ellipsis,
   Feather,
-  Megaphone,
   ChartColumn,
   CalendarDays,
   Network,
@@ -59,7 +58,6 @@ import {
 import RunInfo from './RunInfo.vue'
 import Studio from './Studio.vue'
 import ContentStudio from './ContentStudio.vue'
-import Campaigns from './Campaigns.vue'
 const Analytics = defineAsyncComponent(() => import('./Analytics.vue'))
 const Weekly = defineAsyncComponent(() => import('./Weekly.vue'))
 const Collaboration = defineAsyncComponent(() => import('./Collaboration.vue'))
@@ -72,7 +70,6 @@ import AvatarPicker from './AvatarPicker.vue'
 import DesktopSidebar from './DesktopSidebar.vue'
 const automation = [
   { name: '内容创作', icon: Feather },
-  ...(editable.value ? [{ name: '营销活动', icon: Megaphone }] : []),
   ...(manager.value ? [{ name: '数据分析', icon: ChartColumn }] : []),
   ...(manager.value ? [{ name: '自动化办公', icon: CalendarDays }] : []),
   ...(manager.value ? [{ name: '多智能体协作', icon: Network }] : []),
@@ -141,7 +138,6 @@ function linkedPage() {
   if (location.hash === '#collaboration' && manager.value) return '多智能体协作'
   if (location.hash === '#weekly' && manager.value) return '自动化办公'
   if (location.hash === '#analytics' && manager.value) return '数据分析'
-  if (location.hash === '#campaigns' && editable.value) return '营销活动'
   if (location.hash === '#content') return '内容创作'
 }
 const activeId = ref(linkedPage() ? '' : location.hash.slice(1)),
@@ -261,7 +257,7 @@ function go(to: string) {
   activeId.value = ''
   jump.value = undefined
   const hashes: Record<string,string> = {
-    多智能体协作:'#collaboration', 自动化办公:'#weekly', 数据分析:'#analytics', 营销活动:'#campaigns', 内容创作:'#content'
+    多智能体协作:'#collaboration', 自动化办公:'#weekly', 数据分析:'#analytics', 内容创作:'#content'
   }
   history.replaceState(null, '', hashes[to] || location.pathname)
   page.value = to
@@ -620,7 +616,6 @@ async function upload(event: Event) {
           <Collaboration v-if="page === '多智能体协作' && manager" />
           <Weekly v-else-if="page === '自动化办公' && manager" />
           <Analytics v-else-if="page === '数据分析' && manager" />
-          <Campaigns v-else-if="page === '营销活动' && editable" @write="go('内容创作')" />
           <Team v-else-if="page === '成员管理' && manager" />
           <Desk
             v-else-if="page === '工单中心'"
