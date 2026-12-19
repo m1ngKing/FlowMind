@@ -6,13 +6,13 @@
 
 ## 界面预览
 
-![FlowMind 工作台，显示应用入口、当天运行统计和最近运行记录](docs/media/workspace.png)
+![FlowMind 工作台，显示应用入口、当天运行统计和最近运行记录](docs/media/workspace-e8b8fac5.png)
 
 在侧栏搜索应用、收藏常用工作流，或展开「AI 自动化」进入内容创作、营销活动、数据分析、自动化办公和多智能体协作。工作台汇总近期运行与用量。
 
 | 晴日海岸 · AI 对话 | 星夜灯塔 · AI 对话 |
 | :---: | :---: |
-| [![晴日主题的快捷提问和输入框](docs/media/chat-day.png)](docs/media/chat-day.png) | [![星夜主题的流动光球与波纹](docs/media/chat-night.png)](docs/media/chat-night.png) |
+| [![晴日主题的快捷提问和输入框](docs/media/chat-day-7be20882.png)](docs/media/chat-day-7be20882.png) | [![星夜主题的流动光球与波纹](docs/media/chat-night-89fafb12.png)](docs/media/chat-night-89fafb12.png) |
 
 点击上图可放大查看。进入对话后，用户可以搜索历史会话、复制回答、编辑提问，或展开运行详情核对耗时和执行步骤。
 
