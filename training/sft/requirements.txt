@@ -1,0 +1,5 @@
+-r ../requirements.txt
+peft==0.17.1
+accelerate==1.10.1
+bitsandbytes==0.48.2
+psutil==7.1.3
