@@ -176,7 +176,7 @@ Spring Security、JWT 和 Redis 管理登录会话与角色权限。Flyway 维�
 
 | 验证场景 | 实测结果 |
 | --- | --- |
-| Java、Python 与检索回归 | 31 项 Java 测试、45 项 AI 服务测试、9 项微调与推理测试、6 个检索样例通过，另有 36 道检索评测题 |
+| Java、Python 与检索回归 | 32 项 Java 测试、45 项 AI 服务测试、9 项微调与推理测试、6 个检索样例通过，另有 36 道检索评测题 |
 | 多智能体协作 | 三个本地模型角色完成团队计划。固定响应测试覆盖改写、规则退回及三稿后停止 |
 | 自动化办公 | 模拟周一调度边界和重复触发，核对周报统计及 Word、Markdown 五个章节 |
 | AI 数据分析 | 四个示例问题经本地模型识别，报表数值与工单、活动记录一致，编辑者访问返回 403 |
@@ -237,6 +237,8 @@ npm.cmd --prefix web ci
 已有镜像时，运行 `node scripts/compose.mjs start` 可直接启动，不拉取镜像或写入测试数据。代码变化后请重新运行 `up`。使用 `node scripts/compose.mjs test` 重跑验收，使用 `node scripts/compose.mjs down` 停止并保留数据。详见[部署与验收记录](docs/learning/09-operations.md)。
 
 ## 第一次登录
+
+在工作台点击左下角或右上角头像，进入「空间设置」上传、更换或移除头像。支持最大 5 MB 的 JPG、PNG 和 WebP，浏览器居中裁剪后只上传 192 × 192 缩略图。点击「保存修改」后随账号保存。
 
 - **升级旧工作台**　先停止旧 Java 服务并备份 `.flowmind/workspace.mv.db`。首次启动新版 Java 时在上述命令末尾加 `--flowmind.legacy=.flowmind/workspace`，完成后在本机打开 `.flowmind/private/claim.html`，点击「设置邮箱和密码」。用未注册过的邮箱认领原空间。不要分享文件或链接。后续启动无需迁移参数。
 - **创建新企业**　在登录页点击「没有账号？创建企业空间」。注册者成为新空间的所有者。此操作不会导入旧数据。

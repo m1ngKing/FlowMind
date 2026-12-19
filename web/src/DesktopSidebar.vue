@@ -140,7 +140,8 @@ const shortcuts = computed(() => [...props.profile.apps].sort((a,b) =>
     </button>
     <button v-else class="usage" title="查看用量" aria-label="查看用量" @click="emit('show','用量详情')"><ChartNoAxesColumn :size="18"/></button>
     <button class="identity" aria-label="空间设置" title="空间设置" @click="emit('show','空间设置')">
-      <b class="initial">{{ profile.name.slice(0,1).toUpperCase() }}</b>
+      <img v-if="profile.avatar" class="initial" :src="profile.avatar" alt="" />
+      <b v-else class="initial">{{ profile.name.slice(0,1).toUpperCase() }}</b>
       <span v-if="!compact" class="who"><b>{{ profile.name }}</b><small v-if="user">{{ user.organization }} · {{ roles[user.role] }}</small></span>
       <Settings2 v-if="!compact" :size="17"/>
     </button>

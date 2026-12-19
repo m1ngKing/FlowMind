@@ -55,6 +55,27 @@ class PermissionsTest {
         return json.readTree(response.getContentAsByteArray()).get("code").asText();
     }
 
+    @Test void avatarIsPrivateValidatedAndRemovable() throws Exception {
+        var first=owner();
+        var mail=uuid()+"@example.org";
+        var other=register(mail,invite(first,mail,"VIEWER"));
+        var bytes=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(192,192,1),"jpeg",bytes);
+        String photo="data:image/jpeg;base64,"+java.util.Base64.getEncoder().encodeToString(bytes.toByteArray());
+        var path="/api/profile";
+        mvc.perform(body(put(path).cookie(first.cookie),Map.of("name","林晓","avatar",photo))).andExpect(status().isOk());
+        mvc.perform(body(put(path).cookie(first.cookie),Map.of("name","小林"))).andExpect(status().isOk());
+        for (String invalid : java.util.List.of("https://example.org/photo","data:image/jpeg;base64,YQ==","x".repeat(100000))) {
+            mvc.perform(body(put(path).cookie(first.cookie),Map.of("name","错误","avatar",invalid)))
+                .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/workspace").cookie(first.cookie)).andExpect(jsonPath("$.name").value("小林"))
+            .andExpect(jsonPath("$.avatar").value(org.hamcrest.Matchers.startsWith("data:image/jpeg;base64,")));
+        mvc.perform(get("/api/workspace").cookie(other.cookie)).andExpect(jsonPath("$.avatar").value(""));
+        mvc.perform(body(put(path).cookie(first.cookie),Map.of("name","小林","avatar",""))).andExpect(status().isOk());
+        mvc.perform(get("/api/workspace").cookie(first.cookie)).andExpect(jsonPath("$.avatar").value(""));
+    }
+
     @Test void anonymousAndMissingCsrfAreRejected() throws Exception {
         mvc.perform(get("/api/workspace")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/auth/register").contentType(APPLICATION_JSON).content("{}"))

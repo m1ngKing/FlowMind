@@ -111,6 +111,7 @@ export type Run = {
   }
 }
 export type Workspace = {
+  avatar: string
   apps: Entry[]
   templates: Entry[]
   docs: Doc[]

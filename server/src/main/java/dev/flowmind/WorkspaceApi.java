@@ -26,13 +26,17 @@ class WorkspaceApi {
         return Map.of("apps", store.apps(), "templates", Catalog.TEMPLATES, "docs", store.docs(),
             "runs", store.runs(),
             "name",current().name(),
+            "avatar",db.queryForObject("select avatar from accounts where id=?",String.class,current().id()),
             "readUntil",db.queryForObject("select read_until from accounts where id=?",Long.class,current().id()));
     }
 
-    record Profile(String name) {}
+    record Profile(String name, String avatar) {}
     @PutMapping("/profile")
-    void rename(@RequestBody Profile profile) {
-        db.update("update accounts set display_name=? where id=?", required(profile.name(), 16, "显示名称"),current().id());
+    void updateProfile(@RequestBody Profile profile) {
+        // Omitted keeps the saved photo for name-only updates. An empty string removes it.
+        String avatar = profile.avatar() == null ? null : Avatar.normalize(profile.avatar());
+        db.update("update accounts set display_name=?, avatar=coalesce(?,avatar) where id=?",
+            required(profile.name(), 16, "显示名称"),avatar,current().id());
     }
 
     @PutMapping("/notifications/tickets/{number}/read")

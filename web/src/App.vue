@@ -68,6 +68,7 @@ import Desk from './Desk.vue'
 import Library from './Library.vue'
 import { roles, user, editable, manager, resetSession } from './session'
 import './workspace.css'
+import AvatarPicker from './AvatarPicker.vue'
 import DesktopSidebar from './DesktopSidebar.vue'
 const automation = [
   { name: '内容创作', icon: Feather },
@@ -106,7 +107,7 @@ const groups = [
   },
 ]
 
-const profile = ref<Workspace>({ name: '', readUntil: 0, apps: [], templates: [], docs: [], runs: [] })
+const profile = ref<Workspace>({ name: '', avatar: '', readUntil: 0, apps: [], templates: [], docs: [], runs: [] })
 const drafts = user.value?.id === 'legacy-owner' ? readLegacy() : []
 const oldPass = ref(''),
   newPass = ref('')
@@ -238,6 +239,8 @@ const kind = ref<Entry['kind']>('智能体')
 const newName = ref('')
 const summary = ref('')
 const editedName = ref('')
+const editedAvatar = ref('')
+const readingAvatar = ref(false)
 const inputError = ref('')
 const statIndex = ref(0)
 const toast = ref('')
@@ -274,11 +277,15 @@ function show(title: string) {
   inputError.value = ''
   overlay.value = title
   if (title === '搜索') query.value = ''
-  if (title === '空间设置') editedName.value = profile.value.name
+  if (title === '空间设置') {
+    editedName.value = profile.value.name
+    editedAvatar.value = profile.value.avatar
+    readingAvatar.value = false
+  }
   drawer.value?.close()
   nextTick(() => {
     if (!modal.value?.open) modal.value?.showModal()
-    modal.value?.querySelector<HTMLElement>('input')?.focus()
+    modal.value?.querySelector<HTMLElement>('input:not([type=file])')?.focus()
   })
 }
 function close() {
@@ -587,7 +594,8 @@ async function upload(event: Event) {
           </button>
           <span class="divider"></span>
           <button class="account" aria-label="个人设置" title="个人设置" @click="show('空间设置')">
-            <span class="avatar">{{ profile.name.slice(0, 1).toUpperCase() }}</span
+            <img v-if="profile.avatar" class="avatar" :src="profile.avatar" alt="" />
+            <span v-else class="avatar">{{ profile.name.slice(0, 1).toUpperCase() }}</span
             ><b>{{ profile.name }}</b
             ><ChevronDown :size="15" />
           </button>
@@ -981,11 +989,14 @@ async function upload(event: Event) {
       >
       <form
         v-if="overlay === '空间设置'"
-        @submit.prevent="mutate('/profile', 'PUT', { name: editedName })"
+        @submit.prevent="!readingAvatar && mutate('/profile', 'PUT', {
+          name: editedName, avatar: editedAvatar === profile.avatar ? undefined : editedAvatar
+        })"
       >
+        <AvatarPicker v-model="editedAvatar" :name="editedName" :busy="busy" @reading="readingAvatar = $event" />
         <label>显示名称<input v-model="editedName" maxlength="16" required /></label>
         <p v-if="user">{{ user.organization }} · {{ roles[user.role] }}<br />{{ user.email }}</p>
-        <button class="btn primary" :disabled="busy">保存修改</button>
+        <button class="btn primary" :disabled="busy || readingAvatar">保存修改</button>
         <div class="account-actions">
           <button type="button" class="link" @click="show('修改密码')">修改密码</button>
           <button type="button" class="link error" :disabled="busy" @click="accountAction(false)">
