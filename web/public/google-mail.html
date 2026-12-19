@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin">
+<title>FlowMind · 授权 Gmail</title>
+<style>
+body{font:16px/1.7 system-ui;color:#143446;background:#f1f7f8;margin:10% auto;padding:24px;max-width:420px}
+button{background:#00796e;color:white;border:0;border-radius:10px;padding:12px 20px;font:inherit;cursor:pointer}
+button:disabled{opacity:.6}
+</style>
+<h2>授权 FlowMind 连接 Gmail</h2>
+<p>需要读取邮件与发送回复两项权限。自动回复默认关闭。操作完成后，此窗口将自动关闭。</p>
+<button disabled>使用 Google 账号继续</button>
+<p id="message" role="status">正在加载 Google 身份服务…</p>
+<script>
+const button=document.querySelector('button'), statusText=document.querySelector('#message')
+const clientId=location.hash.slice(1)
+history.replaceState(null,'',location.pathname)
+function failed(){statusText.textContent='授权未完成，请核对客户端 ID、来源网址、网络与授权范围。'}
+function ready(){
+  if(!window.opener || !/^[0-9a-z-]+\.apps\.googleusercontent\.com$/i.test(clientId)) return failed()
+  const scopes='https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send'
+  const client=google.accounts.oauth2.initTokenClient({
+    client_id:clientId,scope:scopes,include_granted_scopes:false,
+    error_callback:failed,
+    callback(result){
+      if(!result.access_token || !google.accounts.oauth2.hasGrantedAllScopes(result,...scopes.split(' ')))return failed()
+      window.opener.postMessage({type:'flowmind-gmail',token:result.access_token},location.origin)
+      window.close()
+    }
+  })
+  button.disabled=false
+  statusText.textContent=''
+  button.onclick=()=>client.requestAccessToken()
+}
+</script>
+<script src="https://accounts.google.com/gsi/client" async onload="ready()" onerror="failed()"></script>
+</html>

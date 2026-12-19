@@ -144,6 +144,14 @@ function linkedPage() {
   if (location.hash === '#campaigns' && editable.value) return '营销活动'
   if (location.hash === '#content') return '内容创作'
 }
+const suggestedMail = ref('')
+function readMailboxLink() {
+  if (!location.hash.startsWith('#mail?')) return
+  const value = new URLSearchParams(location.hash.slice(6)).get('address') || ''
+  suggestedMail.value = /^[a-z0-9.]+@gmail[.]com$/i.test(value) ? value : ''
+  history.replaceState(null, '', '#mail')
+}
+readMailboxLink()
 const activeId = ref(linkedPage() ? '' : location.hash.slice(1)),
   active = computed(() => profile.value.apps.find((a) => a.id === activeId.value))
 const jump = ref<Run>()
@@ -336,6 +344,7 @@ function view(app: Entry, run?: Run, classic = false) {
   document.title = 'FlowMind · ' + app.name
 }
 function followLink() {
+  readMailboxLink()
   const target = linkedPage()
   if (target) return go(target)
   const linked = apps.value.find((a) => a.id === location.hash.slice(1))
@@ -630,6 +639,7 @@ async function upload(event: Event) {
             v-else-if="active"
             :key="active.id"
             :entry="active"
+            :suggested-mail="suggestedMail"
             :runs="profile.runs.filter((r) => r.appId === active!.id)"
             :jump="jump"
             @back="go('我的应用')"

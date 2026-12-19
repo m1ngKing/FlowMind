@@ -162,7 +162,7 @@ export async function api<T = void>(path: string, method = 'GET', data?: unknown
       headers: data instanceof FormData ? { 'X-XSRF-TOKEN': headers()['X-XSRF-TOKEN'] } : headers(),
       body: data instanceof FormData ? data : JSON.stringify(data),
       signal: AbortSignal.timeout(
-        path === '/runs' ? 370000 : path.startsWith('/knowledge/') || ['/content', '/analytics', '/weekly', '/collaborations'].includes(path) ? 120000 : 15000,
+        path === '/runs' ? 370000 : path.startsWith('/mail') || path.startsWith('/knowledge/') || ['/content', '/analytics', '/weekly', '/collaborations'].includes(path) ? 120000 : 15000,
       ),
     })
   } catch {

@@ -7,9 +7,11 @@ import { editable } from './session'
 import RunInfo from './RunInfo.vue'
 import OrderPicker from './OrderPicker.vue'
 import TicketCard from './TicketCard.vue'
+const Mailbox = defineAsyncComponent(() => import('./Mailbox.vue'))
 const Editor = defineAsyncComponent(() => import('./Editor.vue'))
-const props = defineProps<{ entry: Entry; runs: Run[]; jump?: Run }>()
+const props = defineProps<{ entry: Entry; runs: Run[]; jump?: Run; suggestedMail?: string }>()
 const emit = defineEmits<{ refresh: []; back: []; notice: [message: string] }>()
+const inbox = ref(props.entry.id === 'mail' && !props.jump)
 const editing = ref(false),
   published = ref(!!props.jump?.version)
 const modelLabel = ref('')
@@ -208,13 +210,17 @@ function saved(message: string) {
       <button class="link" @click="emit('back')">我的应用 <ChevronRight /></button>
       <span class="badge" :class="entry.color"><component :is="symbols[entry.icon]" /></span>
       <h2>{{ entry.name }}</h2>
+      <button v-if="entry.id === 'mail' && !editing" class="btn secondary" :disabled="!!pending" @click="inbox = !inbox">
+        {{ inbox ? '文本试分类' : 'Gmail 收件箱' }}
+      </button>
       <button v-if="editable" class="btn secondary" :disabled="!!pending" @click="editing = !editing">
         <MessagesSquare v-if="editing" /><Settings2 v-else />{{
-          editing ? '返回试运行' : entry.kind === '工作流' ? '编辑工作流' : '配置智能体'
+          editing ? (inbox ? '返回收件箱' : '返回试运行') : entry.kind === '工作流' ? '编辑工作流' : '配置智能体'
         }}
       </button>
     </div>
     <Editor v-if="editing" :entry="entry" @saved="saved" />
+    <Mailbox v-else-if="inbox" :suggested="suggestedMail || ''" />
     <div v-else class="conversation panel">
       <div class="sessions">
         <button class="btn secondary" @click="startThread" :disabled="!!pending"><Plus />新会话</button>

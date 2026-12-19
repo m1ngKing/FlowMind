@@ -11,7 +11,12 @@ class Sessions {
     static final Duration LIFETIME = Duration.ofHours(8);
     private final StringRedisTemplate redis;
 
-    Sessions(StringRedisTemplate redis) { this.redis = redis; }
+    record Closed(String id) {}
+    private final org.springframework.context.ApplicationEventPublisher events;
+    Sessions(StringRedisTemplate redis, org.springframework.context.ApplicationEventPublisher events) {
+        this.redis = redis;
+        this.events = events;
+    }
 
     void open(String session, Actor user) {
         redis.opsForValue().set("flowmind:session:"+session, user.id(), LIFETIME);
@@ -21,7 +26,10 @@ class Sessions {
         return id.equals(redis.opsForValue().get("flowmind:session:"+session));
     }
 
-    void close(String session) { redis.delete("flowmind:session:"+session); }
+    void close(String session) {
+        events.publishEvent(new Closed(session));
+        redis.delete("flowmind:session:"+session);
+    }
 
     void limit(String email) {
         var key = "flowmind:login:"+Accounts.digest(email);

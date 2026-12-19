@@ -151,8 +151,7 @@ class Engine {
             case "condition", "merge" -> input;
             case "format" -> config.replace("{{input}}", input);
             case "stats" -> stats(input);
-            case "classify" -> Arrays.stream(config.strip().split("[,，、\\s]+"))
-                .anyMatch(input::contains) ? "高优先级 · 建议优先处理" : "普通优先级 · 按常规顺序处理";
+            case "classify" -> MailRules.classify(input,config).result();
             default -> throw bad("未知节点");
         };
         return new Answer(output, "", "local", List.of(), 0);
