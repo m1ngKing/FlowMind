@@ -17,7 +17,7 @@ import static dev.flowmind.Domain.*;
 @Service
 class Engine {
     private static final Map<String,String> TYPES = Map.of("support","知识库问答",
-        "format","文本模板", "stats","数字统计", "classify","邮件分类", "generate","模型生成",
+        "format","文本模板", "stats","数字统计", "classify","关键词优先级", "generate","模型生成",
         "condition","条件分支", "merge","结果汇合");
     private final RestClient ai;
     private final Workspace store;
@@ -151,7 +151,8 @@ class Engine {
             case "condition", "merge" -> input;
             case "format" -> config.replace("{{input}}", input);
             case "stats" -> stats(input);
-            case "classify" -> MailRules.classify(input,config).result();
+            case "classify" -> Arrays.stream(config.strip().split("[,，、\\s]+"))
+                .anyMatch(input::contains) ? "高优先级 · 建议优先处理" : "普通优先级 · 按常规顺序处理";
             default -> throw bad("未知节点");
         };
         return new Answer(output, "", "local", List.of(), 0);

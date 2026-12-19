@@ -144,14 +144,6 @@ function linkedPage() {
   if (location.hash === '#campaigns' && editable.value) return '营销活动'
   if (location.hash === '#content') return '内容创作'
 }
-const suggestedMail = ref('')
-function readMailboxLink() {
-  if (!location.hash.startsWith('#mail?')) return
-  const value = new URLSearchParams(location.hash.slice(6)).get('address') || ''
-  suggestedMail.value = /^[a-z0-9.]+@gmail[.]com$/i.test(value) ? value : ''
-  history.replaceState(null, '', '#mail')
-}
-readMailboxLink()
 const activeId = ref(linkedPage() ? '' : location.hash.slice(1)),
   active = computed(() => profile.value.apps.find((a) => a.id === activeId.value))
 const jump = ref<Run>()
@@ -344,7 +336,6 @@ function view(app: Entry, run?: Run, classic = false) {
   document.title = 'FlowMind · ' + app.name
 }
 function followLink() {
-  readMailboxLink()
   const target = linkedPage()
   if (target) return go(target)
   const linked = apps.value.find((a) => a.id === location.hash.slice(1))
@@ -373,8 +364,9 @@ const results = computed(() =>
   ),
 )
 function appFor(r: Run) {
-  return apps.value.find((a) => a.id === r.appId)!
+  return apps.value.find((a) => a.id === r.appId)
 }
+const runApp = computed(() => selectedRun.value && appFor(selectedRun.value))
 const filteredRuns = computed(() =>
   profile.value.runs
     .map((r) => ({
@@ -639,7 +631,6 @@ async function upload(event: Event) {
             v-else-if="active"
             :key="active.id"
             :entry="active"
-            :suggested-mail="suggestedMail"
             :runs="profile.runs.filter((r) => r.appId === active!.id)"
             :jump="jump"
             @back="go('我的应用')"
@@ -831,9 +822,9 @@ async function upload(event: Event) {
                   >
                     <td>
                       <button class="row-name">
-                        <span class="badge" :class="r.app.color"
-                          ><component :is="symbols[r.app.icon]" /></span
-                        >{{ r.app.name }}
+                        <span class="badge" :class="r.app?.color"
+                          ><component :is="r.app ? symbols[r.app.icon] : History" /></span
+                        >{{ r.app?.name ?? '已下线应用' }}
                       </button>
                     </td>
                     <td>{{ r.version ? 'v' + r.version : '草稿' }}</td>
@@ -933,13 +924,13 @@ async function upload(event: Event) {
         </div></template
       >
       <template v-if="overlay === '运行详情' && selectedRun">
-        <h2>{{ appFor(selectedRun).name }}</h2>
+        <h2>{{ runApp?.name ?? '已下线应用' }}</h2>
         <p class="prose">输入 · {{ selectedRun.message }}</p>
         <div class="prose" :class="{ error: selectedRun.error }">
           {{ selectedRun.error || selectedRun.answer.reply }}
         </div>
         <RunInfo :run="selectedRun" />
-        <button class="btn primary" @click="view(appFor(selectedRun), selectedRun)">
+        <button v-if="runApp" class="btn primary" @click="view(runApp, selectedRun)">
           {{
             selectedRun.answer.mode.startsWith('content-')
               ? '查看文案草稿'
@@ -976,7 +967,7 @@ async function upload(event: Event) {
             工单 {{ n.number }} 已回复 · {{ stamp(n.delivered) }}<ChevronRight />
           </button>
           <button v-for="r in unread" :key="r.id" @click="detail(r)">
-            {{ appFor(r).name }} 运行失败 · {{ stamp(r.started) }}<ChevronRight />
+            {{ appFor(r)?.name ?? '已下线应用' }} 运行失败 · {{ stamp(r.started) }}<ChevronRight />
           </button>
         </div>
         <button

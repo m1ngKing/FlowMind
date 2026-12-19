@@ -51,6 +51,15 @@ class WorkspaceTest {
         asOwner();
     }
 
+    @Test void retiredAgentIsNotAvailableInExistingOrNewWorkspaces() {
+        assertTrue(Catalog.TEMPLATES.stream().noneMatch(a -> a.id().equals("mail")));
+        var actor=Actor.current();
+        db.update("update apps set id='mail' where org_id=? and id='translate'",actor.org());
+        assertTrue(store.apps().stream().noneMatch(a -> a.id().equals("mail")));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,()->store.get("mail"));
+        assertEquals("chat",store.get("chat").id());
+    }
+
     private void asOwner(){SecurityContextHolder.getContext().setAuthentication(owner);}
 
     @DynamicPropertySource

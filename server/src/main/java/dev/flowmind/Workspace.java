@@ -49,7 +49,7 @@ class Workspace {
 
     private static final String SELECT_APPS = """
         select a.*, exists(select 1 from favorites f where f.org_id=a.org_id and f.app_id=a.id
-            and f.user_id=?) as favorite from apps a where a.org_id=?
+            and f.user_id=?) as favorite from apps a where a.org_id=? and a.id <> 'mail'
         """;
 
     private final RowMapper<App> appRow = (r,i) -> new App(r.getString("id"), r.getString("title"),

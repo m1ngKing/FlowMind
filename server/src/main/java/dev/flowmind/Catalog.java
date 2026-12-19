@@ -22,7 +22,6 @@ final class Catalog {
         app("sales","销售数据分析","工作流","汇总销售数字，计算总额、均值与极值","ChartColumnIncreasing","blue","stats",""),
         app("report","自动周报生成","工作流","把本周工作整理为可复制的周报","FileText","orange","format",
             "本周工作进展\n{{input}}\n\n需协调事项：待补充\n下周计划：待补充"),
-        app("mail","邮件分类助手","智能体","接入 Gmail，区分紧急来信与疑似垃圾邮件","Mail","blue","classify","紧急 故障 投诉 退款"),
         app("translate","多语言翻译","智能体","使用已配置的大模型翻译文本","Languages","purple","generate",
             "把以下内容翻译成英文，只输出译文。"),
         new App("triage","客服咨询分流","工作流","并行整理咨询内容和判断优先级，再汇合为处理建议","Workflow","blue",false,

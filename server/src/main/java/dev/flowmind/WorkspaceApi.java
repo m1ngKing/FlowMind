@@ -82,6 +82,7 @@ class WorkspaceApi {
 
     @PutMapping("/apps/{id}")
     void edit(@PathVariable String id, @RequestBody App input) {
+        store.get(id);
         var a = checked(input);
         if (db.update("update apps set title=?,summary=?,graph=?,updated=? where org_id=? and id=?",
                 a.name(), a.summary(), store.encode(a.nodes()), System.currentTimeMillis(),current().org(), id)==0)

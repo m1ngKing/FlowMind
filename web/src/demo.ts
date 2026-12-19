@@ -24,7 +24,7 @@ export const types = {
   format: '文本模板',
   stats: '数字统计',
   generate: '模型生成',
-  classify: '邮件分类',
+  classify: '关键词优先级',
   condition: '条件分支',
   merge: '结果汇合',
 }
@@ -162,7 +162,7 @@ export async function api<T = void>(path: string, method = 'GET', data?: unknown
       headers: data instanceof FormData ? { 'X-XSRF-TOKEN': headers()['X-XSRF-TOKEN'] } : headers(),
       body: data instanceof FormData ? data : JSON.stringify(data),
       signal: AbortSignal.timeout(
-        path === '/runs' ? 370000 : path.startsWith('/mail') || path.startsWith('/knowledge/') || ['/content', '/analytics', '/weekly', '/collaborations'].includes(path) ? 120000 : 15000,
+        path === '/runs' ? 370000 : path.startsWith('/knowledge/') || ['/content', '/analytics', '/weekly', '/collaborations'].includes(path) ? 120000 : 15000,
       ),
     })
   } catch {
