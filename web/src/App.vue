@@ -68,17 +68,21 @@ import Desk from './Desk.vue'
 import Library from './Library.vue'
 import { roles, user, editable, manager, resetSession } from './session'
 import './workspace.css'
+import DesktopSidebar from './DesktopSidebar.vue'
+const automation = [
+  { name: '内容创作', icon: Feather },
+  ...(editable.value ? [{ name: '营销活动', icon: Megaphone }] : []),
+  ...(manager.value ? [{ name: '数据分析', icon: ChartColumn }] : []),
+  ...(manager.value ? [{ name: '自动化办公', icon: CalendarDays }] : []),
+  ...(manager.value ? [{ name: '多智能体协作', icon: Network }] : []),
+]
 const groups = [
   {
     title: '',
     links: [
       { name: '工作台', icon: LayoutDashboard },
       { name: 'AI 对话', icon: MessagesSquare },
-      { name: '内容创作', icon: Feather },
-      ...(editable.value ? [{ name: '营销活动', icon: Megaphone }] : []),
-      ...(manager.value ? [{ name: '数据分析', icon: ChartColumn }] : []),
-      ...(manager.value ? [{ name: '自动化办公', icon: CalendarDays }] : []),
-      ...(manager.value ? [{ name: '多智能体协作', icon: Network }] : []),
+      ...automation,
       { name: '我的应用', icon: Boxes },
     ],
   },
@@ -435,6 +439,18 @@ function detail(run: Run) {
   selectedRun.value = run
   show('运行详情')
 }
+async function toggleFavorite(app: Entry) {
+  if (busy.value) return
+  busy.value = true
+  try {
+    await api('/apps/' + app.id + '/favorite', 'PUT', !app.favorite)
+    await refresh()
+  } catch (err) {
+    notify((err as Error).message)
+  } finally {
+    busy.value = false
+  }
+}
 function showActions(app: Entry) {
   selected.value = app
   show('应用操作')
@@ -480,7 +496,12 @@ async function upload(event: Event) {
   <a class="skip" href="#main">跳到主内容</a>
   <div class="shell" :class="{ collapsed: collapsed && !mobile }">
     <dialog ref="drawer" class="drawer" aria-label="导航菜单" @click.self="drawer?.close()"></dialog>
-    <Teleport to=".drawer" :disabled="!mobile" defer>
+    <DesktopSidebar v-if="!mobile" :profile="profile" :page="page" :now="now"
+      :compact="collapsed" :automation="automation" :build="groups[1].links"
+      :manage="groups[2].links" :unread="unread.length" :busy="busy"
+      @expand="collapsed = false" @go="go" @create="create()" @show="show" @view="view"
+      @favorite="toggleFavorite" />
+    <Teleport v-else to=".drawer" :disabled="!mobile" defer>
       <aside>
         <div class="brand">
           <svg width="35" height="35" viewBox="0 0 38 38" fill="none" aria-hidden="true">
@@ -550,7 +571,7 @@ async function upload(event: Event) {
         <span class="demo" v-if="user">{{ roles[user.role] }}</span>
         <div class="tools">
           <SceneControls />
-          <button class="search" title="搜索应用" aria-label="搜索应用" @click="show('搜索')">
+          <button v-if="mobile || collapsed" class="search" title="搜索应用" aria-label="搜索应用" @click="show('搜索')">
             <Search :size="16" /><span>搜索应用...</span><kbd>Ctrl K</kbd>
           </button>
           <button class="icon help" title="使用帮助" aria-label="使用帮助" @click="show('使用帮助')">
