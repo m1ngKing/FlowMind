@@ -150,6 +150,19 @@ class WorkspaceTest {
         {"product":"旅行杯","facts":"杯身 350 毫升","tone":"自然亲切","channels":["小红书"]}
         """;
 
+    @Test void comparisonResolvesOnlyLocalCandidatesAndPreservesCosine() {
+        var rows=List.of(new Evidence("demo",1,1,1,4,"退货说明",0.49));
+        var ids=new java.util.HashMap<String,List<Integer>>();
+        for(String method:List.of("dense","bm25","rrf","filtered")) ids.put(method,List.of(0));
+        ids.put("baseline",List.of());
+        var data=new Knowledge.Ranked(ids,List.of(2.0),List.of(0.032),List.of(4.7));
+        var hit=Knowledge.resolve(rows,data).rankings().get("filtered").getFirst();
+        assertEquals(4.7,hit.score());
+        assertEquals(0.49,hit.evidence().score());
+        ids.put("dense",List.of(1));
+        assertThrows(org.springframework.web.client.RestClientException.class,()->Knowledge.resolve(rows,data));
+    }
+
     @Test void collaborationRequiresDataAndConsistentReview() throws Exception {
         for(var entry:Map.of("current/auto",400,"sample/marketing",502,"sample/auto",200).entrySet()) {
             String[] pair=entry.getKey().split("/");

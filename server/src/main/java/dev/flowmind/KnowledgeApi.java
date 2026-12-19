@@ -29,6 +29,14 @@ class KnowledgeApi {
     List<Knowledge.Part> parts(@PathVariable String id) { return knowledge.parts(id); }
 
     record Query(String text) {}
+    @PostMapping("/compare")
+    Knowledge.Comparison compare(@RequestBody Query query) {
+        try { return knowledge.compare(query.text()); }
+        catch(RestClientException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"对比失败，请检查向量服务和精排模型");
+        }
+    }
+
     @PostMapping("/search")
     List<Domain.Evidence> search(@RequestBody Query query) {
         try { return knowledge.search(query.text()); }

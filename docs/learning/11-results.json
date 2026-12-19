@@ -1,0 +1,1378 @@
+{
+  "summary": {
+    "baseline": {
+      "recall": 0.4107,
+      "mrr": 0.4643,
+      "ndcg": 0.4228,
+      "rejected": 8,
+      "negatives": 8,
+      "positives": 28
+    },
+    "dense": {
+      "recall": 1.0,
+      "mrr": 0.9405,
+      "ndcg": 0.9529,
+      "rejected": 0,
+      "negatives": 8,
+      "positives": 28
+    },
+    "bm25": {
+      "recall": 0.9286,
+      "mrr": 0.8393,
+      "ndcg": 0.8598,
+      "rejected": 0,
+      "negatives": 8,
+      "positives": 28
+    },
+    "rrf": {
+      "recall": 1.0,
+      "mrr": 0.9405,
+      "ndcg": 0.9558,
+      "rejected": 0,
+      "negatives": 8,
+      "positives": 28
+    },
+    "rerank": {
+      "recall": 1.0,
+      "mrr": 0.9583,
+      "ndcg": 0.9661,
+      "rejected": 0,
+      "negatives": 8,
+      "positives": 28
+    },
+    "filtered": {
+      "recall": 0.7321,
+      "mrr": 0.75,
+      "ndcg": 0.7362,
+      "rejected": 8,
+      "negatives": 8,
+      "positives": 28
+    },
+    "cascade": {
+      "recall": 0.7679,
+      "mrr": 0.8214,
+      "ndcg": 0.78,
+      "rejected": 8,
+      "negatives": 8,
+      "positives": 28
+    },
+    "dense_cascade": {
+      "recall": 0.7679,
+      "mrr": 0.8214,
+      "ndcg": 0.78,
+      "rejected": 8,
+      "negatives": 8,
+      "positives": 28
+    }
+  },
+  "mean_ms": {
+    "dense": 5.03,
+    "bm25_rrf": 0.99,
+    "rerank": 418.99
+  },
+  "details": [
+    {
+      "question": "收到商品后多久可以退货？",
+      "gold": [
+        1
+      ],
+      "rankings": {
+        "baseline": [
+          1,
+          4
+        ],
+        "dense": [
+          1,
+          4,
+          7
+        ],
+        "bm25": [
+          1,
+          2,
+          7
+        ],
+        "rrf": [
+          1,
+          4,
+          7
+        ],
+        "rerank": [
+          1,
+          4,
+          2
+        ],
+        "filtered": [
+          1,
+          4,
+          2
+        ],
+        "cascade": [
+          1,
+          4
+        ],
+        "dense_cascade": [
+          1,
+          4
+        ]
+      }
+    },
+    {
+      "question": "盒子已经打开了还能退吗？",
+      "gold": [
+        1
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          1,
+          4,
+          5
+        ],
+        "bm25": [],
+        "rrf": [
+          1,
+          4,
+          5
+        ],
+        "rerank": [
+          1,
+          5,
+          3
+        ],
+        "filtered": [],
+        "cascade": [],
+        "dense_cascade": []
+      }
+    },
+    {
+      "question": "退货时赠品要一起退吗？",
+      "gold": [
+        1
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          1,
+          3,
+          4
+        ],
+        "bm25": [
+          1,
+          3,
+          5
+        ],
+        "rrf": [
+          1,
+          3,
+          4
+        ],
+        "rerank": [
+          1,
+          5,
+          3
+        ],
+        "filtered": [
+          1
+        ],
+        "cascade": [
+          1
+        ],
+        "dense_cascade": [
+          1
+        ]
+      }
+    },
+    {
+      "question": "尺码不合适怎么换货？",
+      "gold": [
+        2
+      ],
+      "rankings": {
+        "baseline": [
+          2
+        ],
+        "dense": [
+          2,
+          5,
+          3
+        ],
+        "bm25": [
+          2,
+          3,
+          5
+        ],
+        "rrf": [
+          2,
+          5,
+          3
+        ],
+        "rerank": [
+          2,
+          3,
+          5
+        ],
+        "filtered": [
+          2,
+          3
+        ],
+        "cascade": [
+          2
+        ],
+        "dense_cascade": [
+          2
+        ]
+      }
+    },
+    {
+      "question": "换成大一码可惜没有库存怎么办？",
+      "gold": [
+        2
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          2,
+          5,
+          7
+        ],
+        "bm25": [
+          7,
+          2,
+          5
+        ],
+        "rrf": [
+          2,
+          7,
+          5
+        ],
+        "rerank": [
+          2,
+          5,
+          7
+        ],
+        "filtered": [
+          2
+        ],
+        "cascade": [
+          2
+        ],
+        "dense_cascade": [
+          2
+        ]
+      }
+    },
+    {
+      "question": "换发的商品什么时候会有新单号？",
+      "gold": [
+        2
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          2,
+          7,
+          1
+        ],
+        "bm25": [
+          7,
+          2,
+          5
+        ],
+        "rrf": [
+          2,
+          7,
+          1
+        ],
+        "rerank": [
+          2,
+          7,
+          8
+        ],
+        "filtered": [
+          2
+        ],
+        "cascade": [
+          2
+        ],
+        "dense_cascade": [
+          2
+        ]
+      }
+    },
+    {
+      "question": "退货运费谁承担？",
+      "gold": [
+        3
+      ],
+      "rankings": {
+        "baseline": [
+          3
+        ],
+        "dense": [
+          3,
+          4,
+          1
+        ],
+        "bm25": [
+          3,
+          2,
+          1
+        ],
+        "rrf": [
+          3,
+          1,
+          4
+        ],
+        "rerank": [
+          3,
+          2,
+          4
+        ],
+        "filtered": [
+          3
+        ],
+        "cascade": [
+          3
+        ],
+        "dense_cascade": [
+          3
+        ]
+      }
+    },
+    {
+      "question": "能直接寄到面单上的地址吗？",
+      "gold": [
+        3
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          3,
+          7,
+          5
+        ],
+        "bm25": [
+          3,
+          6,
+          5
+        ],
+        "rrf": [
+          3,
+          7,
+          5
+        ],
+        "rerank": [
+          3,
+          5,
+          7
+        ],
+        "filtered": [
+          3
+        ],
+        "cascade": [
+          3
+        ],
+        "dense_cascade": [
+          3
+        ]
+      }
+    },
+    {
+      "question": "寄回去允许到付吗？",
+      "gold": [
+        3
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          4,
+          3,
+          7
+        ],
+        "bm25": [
+          3
+        ],
+        "rrf": [
+          3,
+          4,
+          7
+        ],
+        "rerank": [
+          3,
+          4,
+          7
+        ],
+        "filtered": [],
+        "cascade": [],
+        "dense_cascade": []
+      }
+    },
+    {
+      "question": "退款多久到账？",
+      "gold": [
+        4
+      ],
+      "rankings": {
+        "baseline": [
+          4
+        ],
+        "dense": [
+          4,
+          1,
+          3
+        ],
+        "bm25": [
+          4,
+          8,
+          6
+        ],
+        "rrf": [
+          4,
+          1,
+          8
+        ],
+        "rerank": [
+          4,
+          1,
+          6
+        ],
+        "filtered": [
+          4
+        ],
+        "cascade": [
+          4
+        ],
+        "dense_cascade": [
+          4
+        ]
+      }
+    },
+    {
+      "question": "仓库收到了退件，为什么卡上还没钱？",
+      "gold": [
+        4
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          4,
+          3,
+          5
+        ],
+        "bm25": [
+          4,
+          7,
+          2
+        ],
+        "rrf": [
+          4,
+          7,
+          5
+        ],
+        "rerank": [
+          3,
+          5,
+          4
+        ],
+        "filtered": [],
+        "cascade": [],
+        "dense_cascade": []
+      }
+    },
+    {
+      "question": "退款会返还到哪里？",
+      "gold": [
+        4
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          4,
+          3,
+          1
+        ],
+        "bm25": [
+          3,
+          4,
+          8
+        ],
+        "rrf": [
+          4,
+          3,
+          8
+        ],
+        "rerank": [
+          4,
+          3,
+          8
+        ],
+        "filtered": [],
+        "cascade": [],
+        "dense_cascade": []
+      }
+    },
+    {
+      "question": "收到的商品破损怎么办？",
+      "gold": [
+        5
+      ],
+      "rankings": {
+        "baseline": [
+          5
+        ],
+        "dense": [
+          5,
+          1,
+          4
+        ],
+        "bm25": [
+          5,
+          7,
+          1
+        ],
+        "rrf": [
+          5,
+          1,
+          7
+        ],
+        "rerank": [
+          5,
+          1,
+          7
+        ],
+        "filtered": [
+          5
+        ],
+        "cascade": [
+          5
+        ],
+        "dense_cascade": [
+          5
+        ]
+      }
+    },
+    {
+      "question": "箱子里少了一件东西该拍什么？",
+      "gold": [
+        5
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          5,
+          2,
+          7
+        ],
+        "bm25": [
+          7
+        ],
+        "rrf": [
+          7,
+          5,
+          2
+        ],
+        "rerank": [
+          5,
+          1,
+          2
+        ],
+        "filtered": [],
+        "cascade": [],
+        "dense_cascade": []
+      }
+    },
+    {
+      "question": "漏发配件的时候需要先检查分包吗？",
+      "gold": [
+        5
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          5,
+          8,
+          7
+        ],
+        "bm25": [
+          5,
+          6,
+          7
+        ],
+        "rrf": [
+          5,
+          6,
+          7
+        ],
+        "rerank": [
+          5,
+          6,
+          1
+        ],
+        "filtered": [
+          5
+        ],
+        "cascade": [
+          5
+        ],
+        "dense_cascade": [
+          5
+        ]
+      }
+    },
+    {
+      "question": "商品保修期是多久？",
+      "gold": [
+        6
+      ],
+      "rankings": {
+        "baseline": [
+          6
+        ],
+        "dense": [
+          6,
+          1,
+          7
+        ],
+        "bm25": [
+          6,
+          1,
+          4
+        ],
+        "rrf": [
+          6,
+          1,
+          7
+        ],
+        "rerank": [
+          6,
+          1,
+          4
+        ],
+        "filtered": [
+          6
+        ],
+        "cascade": [
+          6
+        ],
+        "dense_cascade": [
+          6
+        ]
+      }
+    },
+    {
+      "question": "过保后的维修如何收费？",
+      "gold": [
+        6
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          6,
+          8,
+          3
+        ],
+        "bm25": [
+          6
+        ],
+        "rrf": [
+          6,
+          8,
+          3
+        ],
+        "rerank": [
+          6,
+          3,
+          5
+        ],
+        "filtered": [
+          6
+        ],
+        "cascade": [
+          6
+        ],
+        "dense_cascade": [
+          6
+        ]
+      }
+    },
+    {
+      "question": "寄修之前要确认哪些信息？",
+      "gold": [
+        6
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          8,
+          6,
+          7
+        ],
+        "bm25": [
+          8,
+          6,
+          2
+        ],
+        "rrf": [
+          8,
+          6,
+          5
+        ],
+        "rerank": [
+          6,
+          5,
+          8
+        ],
+        "filtered": [
+          6
+        ],
+        "cascade": [
+          6
+        ],
+        "dense_cascade": [
+          6
+        ]
+      }
+    },
+    {
+      "question": "快递物流长时间没有更新怎么办？",
+      "gold": [
+        7
+      ],
+      "rankings": {
+        "baseline": [
+          7
+        ],
+        "dense": [
+          7,
+          2,
+          5
+        ],
+        "bm25": [
+          7,
+          5,
+          2
+        ],
+        "rrf": [
+          7,
+          2,
+          5
+        ],
+        "rerank": [
+          7,
+          4,
+          5
+        ],
+        "filtered": [
+          7
+        ],
+        "cascade": [
+          7
+        ],
+        "dense_cascade": [
+          7
+        ]
+      }
+    },
+    {
+      "question": "显示已签收但我没拿到包裹怎么办？",
+      "gold": [
+        7
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          5,
+          4,
+          7
+        ],
+        "bm25": [
+          4,
+          7,
+          5
+        ],
+        "rrf": [
+          4,
+          5,
+          7
+        ],
+        "rerank": [
+          7,
+          4,
+          5
+        ],
+        "filtered": [
+          7,
+          4
+        ],
+        "cascade": [
+          7,
+          4
+        ],
+        "dense_cascade": [
+          7,
+          4
+        ]
+      }
+    },
+    {
+      "question": "发货后想换收货地点还来得及吗？",
+      "gold": [
+        7
+      ],
+      "rankings": {
+        "baseline": [
+          7,
+          2
+        ],
+        "dense": [
+          7,
+          2,
+          4
+        ],
+        "bm25": [
+          7,
+          3,
+          2
+        ],
+        "rrf": [
+          7,
+          2,
+          3
+        ],
+        "rerank": [
+          3,
+          7,
+          2
+        ],
+        "filtered": [],
+        "cascade": [
+          7,
+          2
+        ],
+        "dense_cascade": [
+          7,
+          2
+        ]
+      }
+    },
+    {
+      "question": "售后申请需要哪些材料？",
+      "gold": [
+        8
+      ],
+      "rankings": {
+        "baseline": [
+          8
+        ],
+        "dense": [
+          8,
+          6,
+          1
+        ],
+        "bm25": [
+          8,
+          6,
+          1
+        ],
+        "rrf": [
+          8,
+          6,
+          1
+        ],
+        "rerank": [
+          8,
+          2,
+          1
+        ],
+        "filtered": [
+          8
+        ],
+        "cascade": [
+          8
+        ],
+        "dense_cascade": [
+          8
+        ]
+      }
+    },
+    {
+      "question": "人工客服处理结果在哪里看？",
+      "gold": [
+        8
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          8,
+          7,
+          5
+        ],
+        "bm25": [
+          8,
+          7,
+          5
+        ],
+        "rrf": [
+          8,
+          7,
+          5
+        ],
+        "rerank": [
+          8,
+          5,
+          7
+        ],
+        "filtered": [
+          8
+        ],
+        "cascade": [
+          8
+        ],
+        "dense_cascade": [
+          8
+        ]
+      }
+    },
+    {
+      "question": "提交工单后系统会自动安排上门取件吗？",
+      "gold": [
+        8
+      ],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          8,
+          1,
+          7
+        ],
+        "bm25": [
+          8,
+          1,
+          2
+        ],
+        "rrf": [
+          8,
+          1,
+          7
+        ],
+        "rerank": [
+          8,
+          2,
+          1
+        ],
+        "filtered": [
+          8
+        ],
+        "cascade": [
+          8
+        ],
+        "dense_cascade": [
+          8
+        ]
+      }
+    },
+    {
+      "question": "退货期限和运费分别是什么规定？",
+      "gold": [
+        1,
+        3
+      ],
+      "rankings": {
+        "baseline": [
+          3
+        ],
+        "dense": [
+          3,
+          4,
+          1
+        ],
+        "bm25": [
+          1,
+          6,
+          3
+        ],
+        "rrf": [
+          3,
+          1,
+          2
+        ],
+        "rerank": [
+          3,
+          4,
+          1
+        ],
+        "filtered": [
+          3
+        ],
+        "cascade": [
+          3
+        ],
+        "dense_cascade": [
+          3
+        ]
+      }
+    },
+    {
+      "question": "换货缺货怎么处理，退回的邮费谁付？",
+      "gold": [
+        2,
+        3
+      ],
+      "rankings": {
+        "baseline": [
+          3
+        ],
+        "dense": [
+          3,
+          2,
+          5
+        ],
+        "bm25": [
+          2,
+          3,
+          5
+        ],
+        "rrf": [
+          3,
+          2,
+          5
+        ],
+        "rerank": [
+          3,
+          2,
+          5
+        ],
+        "filtered": [
+          3,
+          2
+        ],
+        "cascade": [
+          3
+        ],
+        "dense_cascade": [
+          3
+        ]
+      }
+    },
+    {
+      "question": "商品破损要拍什么，人工客服怎么回复工单？",
+      "gold": [
+        5,
+        8
+      ],
+      "rankings": {
+        "baseline": [
+          5
+        ],
+        "dense": [
+          5,
+          8,
+          7
+        ],
+        "bm25": [
+          5,
+          8,
+          7
+        ],
+        "rrf": [
+          5,
+          8,
+          7
+        ],
+        "rerank": [
+          5,
+          8,
+          3
+        ],
+        "filtered": [
+          5,
+          8
+        ],
+        "cascade": [
+          5
+        ],
+        "dense_cascade": [
+          5
+        ]
+      }
+    },
+    {
+      "question": "寄回地址怎么确认，退款要多久？",
+      "gold": [
+        3,
+        4
+      ],
+      "rankings": {
+        "baseline": [
+          4,
+          3,
+          1
+        ],
+        "dense": [
+          4,
+          3,
+          1
+        ],
+        "bm25": [
+          3,
+          4,
+          6
+        ],
+        "rrf": [
+          4,
+          3,
+          8
+        ],
+        "rerank": [
+          4,
+          3,
+          1
+        ],
+        "filtered": [],
+        "cascade": [
+          4,
+          3,
+          1
+        ],
+        "dense_cascade": [
+          4,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "question": "会员积分有效期多久？",
+      "gold": [],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          4,
+          1,
+          6
+        ],
+        "bm25": [
+          6,
+          4,
+          1
+        ],
+        "rrf": [
+          4,
+          6,
+          1
+        ],
+        "rerank": [
+          6,
+          7,
+          1
+        ],
+        "filtered": [],
+        "cascade": [],
+        "dense_cascade": []
+      }
+    },
+    {
+      "question": "天气预报怎么看？",
+      "gold": [],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          7,
+          6,
+          8
+        ],
+        "bm25": [
+          5,
+          7,
+          2
+        ],
+        "rrf": [
+          7,
+          5,
+          6
+        ],
+        "rerank": [
+          8,
+          7,
+          2
+        ],
+        "filtered": [],
+        "cascade": [],
+        "dense_cascade": []
+      }
+    },
+    {
+      "question": "订单如何开电子发票？",
+      "gold": [],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          8,
+          7,
+          5
+        ],
+        "bm25": [
+          5,
+          8,
+          4
+        ],
+        "rrf": [
+          8,
+          5,
+          7
+        ],
+        "rerank": [
+          8,
+          7,
+          5
+        ],
+        "filtered": [],
+        "cascade": [],
+        "dense_cascade": []
+      }
+    },
+    {
+      "question": "我想申请价保补差价",
+      "gold": [],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          6,
+          2,
+          8
+        ],
+        "bm25": [
+          8,
+          1,
+          4
+        ],
+        "rrf": [
+          8,
+          2,
+          6
+        ],
+        "rerank": [
+          8,
+          2,
+          1
+        ],
+        "filtered": [],
+        "cascade": [],
+        "dense_cascade": []
+      }
+    },
+    {
+      "question": "会员生日有什么福利？",
+      "gold": [],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          8,
+          5,
+          1
+        ],
+        "bm25": [
+          7
+        ],
+        "rrf": [
+          8,
+          7,
+          5
+        ],
+        "rerank": [
+          5,
+          7,
+          4
+        ],
+        "filtered": [],
+        "cascade": [],
+        "dense_cascade": []
+      }
+    },
+    {
+      "question": "优惠券能否叠加？",
+      "gold": [],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          1,
+          2,
+          8
+        ],
+        "bm25": [
+          7
+        ],
+        "rrf": [
+          1,
+          7,
+          2
+        ],
+        "rerank": [
+          1,
+          8,
+          2
+        ],
+        "filtered": [],
+        "cascade": [],
+        "dense_cascade": []
+      }
+    },
+    {
+      "question": "可以分期付款吗？",
+      "gold": [],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          4,
+          1,
+          7
+        ],
+        "bm25": [
+          1,
+          7
+        ],
+        "rrf": [
+          1,
+          7,
+          4
+        ],
+        "rerank": [
+          2,
+          3,
+          1
+        ],
+        "filtered": [],
+        "cascade": [],
+        "dense_cascade": []
+      }
+    },
+    {
+      "question": "积分兑换的礼品有多少种？",
+      "gold": [],
+      "rankings": {
+        "baseline": [],
+        "dense": [
+          5,
+          2,
+          4
+        ],
+        "bm25": [
+          2
+        ],
+        "rrf": [
+          2,
+          5,
+          4
+        ],
+        "rerank": [
+          5,
+          2,
+          1
+        ],
+        "filtered": [],
+        "cascade": [],
+        "dense_cascade": []
+      }
+    }
+  ]
+}

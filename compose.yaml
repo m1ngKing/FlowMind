@@ -47,6 +47,7 @@ services:
     environment:
       FLOWMIND_MODE: rules
       FLOWMIND_EMBED_DIR: /models
+      FLOWMIND_RERANK_DIR: /models/reranker
     volumes:
       - ./.flowmind/compose-models:/models:ro
     healthcheck:
@@ -64,6 +65,7 @@ services:
       FLOWMIND_PASSWORD: ${PG_APP_PASSWORD:?missing PG_APP_PASSWORD}
       FLOWMIND_JWT_KEY: ${JWT_KEY:?missing JWT_KEY}
       AI_BASE_URL: http://ai:18181
+      FLOWMIND_RAG_RECOVER: ${FLOWMIND_RAG_RECOVER:-false}
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?missing REDIS_PASSWORD}
       FLOWMIND_RABBIT_ENABLED: "true"

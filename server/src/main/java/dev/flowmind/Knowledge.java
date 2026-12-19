@@ -24,6 +24,8 @@ class Knowledge {
     private final TransactionTemplate tx;
     private final RestClient ai;
     static final double MIN_SCORE = 0.60;
+    @Value("${flowmind.rag.recover:false}")
+    private boolean recover;
 
     Knowledge(JdbcTemplate db, TransactionTemplate tx,@Value("${ai.base-url}") String url) {
         this.db=db;
@@ -92,18 +94,85 @@ class Knowledge {
         }
     }
 
+    record Ranked(Map<String,List<Integer>> rankings,List<Double> lexical,List<Double> fusion,List<Double> logits) {}
+    record Hit(Evidence evidence,double score) {}
+    record Comparison(int size,Map<String,List<Hit>> rankings) {}
+
+    static Comparison resolve(List<Evidence> rows,Ranked data) {
+        int size=rows.size();
+        if(data==null || data.rankings()==null || data.lexical()==null || data.fusion()==null || data.logits()==null ||
+            data.lexical().size()!=size || data.fusion().size()!=size || data.logits().size()!=size ||
+            !data.rankings().keySet().containsAll(List.of("baseline","dense","bm25","rrf")))
+            throw new RestClientException("Missing ranking data");
+        var result=new LinkedHashMap<String,List<Hit>>();
+        data.rankings().forEach((method,ids)->{
+            if(ids==null || ids.size()>3 || new HashSet<>(ids).size()!=ids.size())
+                throw new RestClientException("Invalid ranking");
+            var hits=new ArrayList<Hit>();
+            for(Integer id:ids) {
+                if(id==null || id<0 || id>=size) throw new RestClientException("Unknown passage");
+                Double score=switch(method) {
+                    case "baseline","dense" -> Double.valueOf(rows.get(id).score());
+                    case "bm25" -> data.lexical().get(id);
+                    case "rrf" -> data.fusion().get(id);
+                    case "rerank","filtered" -> data.logits().get(id);
+                    case "cascade" -> data.rankings().get("baseline").isEmpty()
+                        ? data.logits().get(id) : Double.valueOf(rows.get(id).score());
+                    default -> throw new RestClientException("Unknown method");
+                };
+                if(score==null || !Double.isFinite(score)) throw new RestClientException("Invalid score");
+                hits.add(new Hit(rows.get(id),score));
+            }
+            result.put(method,hits);
+        });
+        return new Comparison(size,result);
+    }
+
+    Comparison compare(String query) {
+        String text=required(query,500,"问题");
+        var rows=candidates(embedding(text),501);
+        if(rows.isEmpty()) throw bad("请先上传知识库文档");
+        if(rows.size()>500) throw bad("对比实验最多支持 500 个片段，请使用普通检索");
+        return rank(text,rows);
+    }
+
+    private Comparison rank(String text,List<Evidence> rows) {
+        var data=ai.post().uri("/knowledge/rank").body(Map.of("text",text,
+            "documents",rows.stream().map(Evidence::body).toList(),
+            "cosine",rows.stream().map(Evidence::score).toList())).retrieve().body(Ranked.class);
+        return resolve(rows,data);
+    }
+
     List<Evidence> search(String query) {
-        String text=required(query,500,"问题"), org=current().org();
+        String text=required(query,500,"问题");
         if(!Boolean.TRUE.equals(db.queryForObject(
-                "select exists(select 1 from knowledge_files where org_id=?)",Boolean.class,org))) return List.of();
-        String embedding=vector(ai.post().uri("/knowledge/embed").body(Map.of("text",text))
+                "select exists(select 1 from knowledge_files where org_id=?)",Boolean.class,current().org()))) return List.of();
+        var embedding=embedding(text);
+        var baseline=candidates(embedding,3).stream().filter(e->e.score()>=MIN_SCORE).toList();
+        if(!recover || !baseline.isEmpty()) return baseline;
+        var rows=candidates(embedding,501);
+        if(rows.isEmpty() || rows.size()>500) return baseline;
+        try {
+            return rank(text,rows).rankings().getOrDefault("filtered",List.of()).stream()
+                .filter(hit->hit.score()>=0).map(Hit::evidence).toList();
+        } catch(RestClientException unavailable) {
+            org.slf4j.LoggerFactory.getLogger(Knowledge.class).warn("Reranking unavailable; keeping dense results");
+            return baseline;
+        }
+    }
+
+    private String embedding(String text) {
+        return vector(ai.post().uri("/knowledge/embed").body(Map.of("text",text))
             .retrieve().body(float[].class));
+    }
+
+    private List<Evidence> candidates(String embedding,int limit) {
         return db.query("""
             select f.filename,c.part,c.page_number,c.start_pos,c.end_pos,c.body,
                 1 - (c.embedding <=> cast(? as vector)) as score
             from knowledge_chunks c join knowledge_files f on c.org_id=f.org_id and c.file_id=f.id
-            where c.org_id=? order by score desc,f.id,c.part limit 3
+            where c.org_id=? order by score desc,f.filename,c.part limit ?
             """,(r,i)->new Evidence(r.getString(1),r.getInt(2),r.getInt(3),r.getInt(4),r.getInt(5),
-                r.getString(6),r.getDouble(7)),embedding,org).stream().filter(e->e.score()>=MIN_SCORE).toList();
+                r.getString(6),r.getDouble(7)),embedding,current().org(),limit);
     }
 }

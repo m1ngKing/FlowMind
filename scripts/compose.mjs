@@ -18,6 +18,14 @@ if(!existsSync(file)){
 }
 const models = '.flowmind/compose-models'
 mkdirSync(models,{recursive:true})
+const reranker=join(models,'reranker')
+const weights=['tokenizer.json','model_quantized.onnx']
+const rankSource=process.env.FLOWMIND_RERANK_DIR || '../DevTools/FlowMindModels/bge-reranker-base'
+if(action==='up' && weights.every(name=>existsSync(join(rankSource,name)))){
+  mkdirSync(reranker,{recursive:true})
+  for(const name of weights) copyFileSync(join(rankSource,name),join(reranker,name))
+}
+if(weights.every(name=>existsSync(join(reranker,name)))) process.env.FLOWMIND_RAG_RECOVER ??= 'true'
 const source = process.env.FLOWMIND_EMBED_DIR || '../DevTools/FlowMindModels/bge-small-zh-v1.5'
 if(action==='up'){
   for(const name of ['tokenizer.json','model_quantized.onnx']){

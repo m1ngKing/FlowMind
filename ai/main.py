@@ -21,6 +21,7 @@ from pydantic import BaseModel, StringConstraints
 from typing import Annotated
 
 from knowledge import router as knowledge_router
+from retrieval import router as retrieval_router
 from content import Brief, compose, content_model
 from analytics_plan import Question, classify
 from weekly import Totals, summarize
@@ -29,6 +30,7 @@ from agent import Inquiry, plan
 
 app = FastAPI(title="FlowMind AI")
 app.include_router(knowledge_router)
+app.include_router(retrieval_router)
 POLICIES = [
     (("退货", "退款", "退换"), "退货政策 §1", "签收后 7 天内，商品及配件完好且未影响二次销售，可在订单详情中申请退货。"),
     (("发货", "物流", "快递"), "物流说明 §2", "现货商品通常在付款后 48 小时内发出，预售商品以商品页标注的时间为准。"),
@@ -101,7 +103,7 @@ def lookup(state: State):
     passages = state.get("passages", [])
     detail = f"{context}关键词匹配到 {len(hits)} 条政策"
     if passages:
-        detail += f"，向量检索命中 {len(passages)} 个片段"
+        detail += f"，文档检索命中 {len(passages)} 个片段"
         hits = [(p.label, p.body) for p in passages] + hits[:1]
     return {"source": "、".join(name for name, _ in hits),
             "policy": "\n".join(text for _, text in hits),

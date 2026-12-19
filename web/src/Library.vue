@@ -18,6 +18,30 @@ const picker = ref<HTMLInputElement>(),
   error = ref(''),
   notice = ref('')
 const base = '/knowledge/files'
+type Hit = { evidence: Evidence; score: number }
+type Comparison = { size: number; rankings: Record<string, Hit[]> }
+const comparison = ref<Comparison>()
+const methods: Record<string, [string,string]> = {
+  baseline: ['原向量检索','余弦相似度 ≥ 0.60'],
+  dense: ['BGE 向量','按语义相似度排序，不设门槛'],
+  bm25: ['BM25 关键词','少见词权重更高，分数与向量不同'],
+  rrf: ['RRF 融合','合并两路前五名，按名次计分'],
+  rerank: ['交叉编码精排','模型联合阅读问题与候选片段'],
+  filtered: ['精排过滤','仅保留精排原始分 ≥ 0 的片段'],
+  cascade: ['补查策略','原向量有结果时保留，否则用精排过滤'],
+}
+function resetResults() {
+  comparison.value = undefined
+  hits.value = undefined
+}
+function compare() {
+  const text = query.value
+  action('正在对比召回与排序结果…', async () => {
+    resetResults()
+    const result = await api<Comparison>('/knowledge/compare', 'POST', { text })
+    if (query.value === text) comparison.value = result
+  })
+}
 async function action(label: string, task: () => Promise<void>) {
   if (busy.value) return
   busy.value = label
@@ -34,7 +58,7 @@ function refresh() {
   action('正在读取文档…', async () => {
     files.value = await api(base)
     selected.value = ''
-    hits.value = undefined
+    resetResults()
   })
 }
 onMounted(refresh)
@@ -57,7 +81,7 @@ function indexFile(file: File) {
     const info = await api<FileInfo>(base, 'POST', data)
     files.value.unshift(info)
     if (file.name === example && !query.value) query.value = '退货运费谁承担？'
-    hits.value = undefined
+    resetResults()
     notice.value = info.filename + ' 已就绪，共 ' + info.chunks + ' 个片段。可以输入问题测试检索。'
   })
 }
@@ -82,14 +106,14 @@ function remove(f: FileInfo) {
     files.value = files.value.filter((v) => v.id !== f.id)
     selected.value = ''
     parts.value = []
-    hits.value = undefined
+    resetResults()
     notice.value = '已删除文档和索引'
   })
 }
 function search() {
   const text = query.value
   action('正在检索…', async () => {
-    hits.value = undefined
+    resetResults()
     const results = await api<Evidence[]>('/knowledge/search', 'POST', { text })
     if (query.value === text) hits.value = results
   })
@@ -161,11 +185,29 @@ function search() {
             v-model.trim="query"
             maxlength="500"
             required
-            @input="hits = undefined"
+            @input="resetResults"
             placeholder="例如，会员积分多久会过期？"
         /></label>
         <button class="btn secondary" :disabled="!query || !!busy"><Search />检索</button>
+        <button type="button" class="btn primary" :disabled="!query || !!busy" @click="compare">算法对比</button>
       </form>
+      <section v-if="comparison" class="rank-experiment" aria-label="算法对比结果">
+        <h3>检索实验 · {{ comparison.size }} 个片段</h3>
+        <p role="status">每种方法显示前三名，点击可核对原文。不同方法的分数不能直接比较。</p>
+        <p v-if="!comparison.rankings.rerank">未安装精排模型，当前仅对比向量、关键词与融合排序。</p>
+        <div class="ranking-grid">
+          <div v-for="(results,method) in comparison.rankings" :key="method" class="ranking">
+            <strong>{{ methods[method][0] }}</strong>
+            <p>{{ methods[method][1] }}</p>
+            <p v-if="!results.length">没有命中</p>
+            <details v-for="({evidence:e,score},i) in results" :key="i">
+              <summary>第 {{ i+1 }} 名 · 片段 {{ e.part }} · {{ score.toFixed(4) }}</summary>
+              <small>{{ e.filename }} · 第 {{ e.page }} 页 · 余弦 {{ e.score.toFixed(3) }}</small>
+              <div class="prose">{{ e.body }}</div>
+            </details>
+          </div>
+        </div>
+      </section>
       <p v-if="hits" role="status">
         {{
           hits.length
@@ -179,6 +221,18 @@ function search() {
   </section>
 </template>
 <style scoped>
+.rank-experiment {margin: 20px 0}
+.rank-experiment h3 {font-size:17px}
+.ranking-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px;margin-top:12px;align-items:start}
+.ranking {padding:16px;border-radius:14px;border:1px solid var(--line);min-width:0}
+.ranking p,.rank-experiment > p {color:var(--muted);line-height:1.7;font-size:13px;margin-top:5px}
+.ranking:last-child {border-color:var(--accent);background:var(--surf)}
+.ranking:last-child:nth-child(7) {grid-column:1/-1}
+.ranking summary {color:var(--accent);cursor:pointer;padding:12px 0;min-height:44px}
+.ranking small {font-size:12px}
+.ranking details {border-top:1px solid var(--line);margin-top:6px}
+.retrieval form {flex-wrap:wrap}
+.retrieval form .docquery {flex:1 1 230px;min-width:0}
 .library {
   margin-bottom: 26px;
   overflow-wrap: anywhere;

@@ -1,6 +1,7 @@
 // Node 22+. Run only against a disposable local test workspace. Uses the public HTTP API.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 const origin = process.argv[2] || 'http://127.0.0.1:15173'
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw Error('Expected a local test port')
@@ -8,10 +9,11 @@ async function account(owner) {
   const cookies = new Map()
   let token = ''
   async function api(path, method = 'GET', body, status = 200) {
+    const upload = body instanceof FormData
     const res = await fetch(origin+'/api'+path, {
       method,redirect:'error',signal:AbortSignal.timeout(130000),
-      headers:{ Cookie:[...cookies.values()].join('; '), 'Content-Type':'application/json','X-XSRF-TOKEN':token },
-      body:JSON.stringify(body)
+      headers:{ Cookie:[...cookies.values()].join('; '), ...(upload?{}:{'Content-Type':'application/json'}),'X-XSRF-TOKEN':token },
+      body:upload ? body : JSON.stringify(body)
     })
     for (const cookie of res.headers.getSetCookie()) cookies.set(cookie.split('=')[0],cookie.split(';')[0])
     assert.equal(res.status,status,method+' '+path+' returned '+res.status)
@@ -168,3 +170,22 @@ for(let i=1;i<steps.length;i+=2){
 if(!approved) assert.equal(steps.length,7)
 assert.deepEqual(await desk('/collaborations'),[teamPlan])
 console.log('OK: collaboration permissions, evidence, review and history', steps.map(s=>s.mode), approved)
+
+if (process.env.FLOWMIND_RAG_RECOVER==='true') {
+  const upload = new FormData()
+  const handbook = readFileSync(new URL('../web/src/售后服务手册（演示）.md',import.meta.url))
+  upload.append('file',new Blob([handbook]),'handbook.md')
+  const file = await desk('/knowledge/files','POST',upload)
+  const query = {text:'退货时赠品要一起退吗？'}
+  const {rankings,size} = await buyer('/knowledge/compare','POST',query)
+  assert.equal(size,8)
+  assert.deepEqual(rankings.baseline,[])
+  assert.equal(rankings.cascade[0].evidence.part,1)
+  assert.deepEqual(await buyer('/knowledge/search','POST',query),rankings.cascade.map(hit=>hit.evidence))
+  assert.deepEqual(await buyer('/knowledge/search','POST',{text:'天气预报怎么看？'}),[])
+  const other = await account()
+  await other('/knowledge/compare','POST',query,400)
+  await desk('/knowledge/files/'+file.id,'DELETE')
+  assert.deepEqual(await buyer('/knowledge/search','POST',query),[])
+  console.log('OK: retrieval comparison, reranking, abstention, tenant isolation and index removal')
+}
