@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, defineAsyncComponent } from 'vue'
 import { Upload, Search, FileText, ChevronRight, Layers } from 'lucide-vue-next'
 import { api, stamp, type Evidence, type Part } from './demo'
 import { editable } from './session'
 import References from './References.vue'
 import handbook from './售后服务手册（演示）.md?raw'
 const example = '售后服务手册（演示）.md'
+const Evaluation = defineAsyncComponent(() => import('./Evaluation.vue'))
+const showEvaluation = ref(false)
 defineEmits<{ ask: [] }>()
 type FileInfo = { id: string; filename: string; created: number; chunks: number }
 const files = ref<FileInfo[]>([]),
@@ -139,6 +141,9 @@ function search() {
         <Layers :size="20" />企业文档 <small>{{ files.length }}</small>
       </h2>
       <button class="link" :disabled="!!busy" @click="refresh">刷新列表</button>
+      <button class="btn secondary" :aria-expanded="showEvaluation" @click="showEvaluation=!showEvaluation">
+        {{ showEvaluation ? '收起评测' : 'RAGAS 评测' }}
+      </button>
       <template v-if="editable">
         <button
           v-if="!files.some(f => f.filename === example)"
@@ -159,6 +164,7 @@ function search() {
         </button>
       </template>
     </div>
+    <Evaluation v-if="showEvaluation" />
     <p v-if="editable" class="hint">
       支持 UTF-8 TXT、Markdown 和文字版 PDF。每份最多 2 MB、6 万字、60 页。企业内所有成员可查看。
     </p>

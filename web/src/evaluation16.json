@@ -1,0 +1,1499 @@
+{
+  "ragas": "0.4.4",
+  "judge": "Qwen2.5-1.5B-Instruct Q4_K_M",
+  "summary": {
+    "questions": 16,
+    "retrieved": 10,
+    "precision": {
+      "value": 0.625,
+      "n": 8
+    },
+    "recall": {
+      "value": 0.75,
+      "n": 8
+    },
+    "modes": {
+      "base": {
+        "faith": {
+          "value": 0.75,
+          "n": 8
+        },
+        "relevance": {
+          "value": 0.6212,
+          "n": 8
+        },
+        "risks": 3,
+        "passed_risks": 0,
+        "refused": 2,
+        "exact": 3
+      },
+      "lora": {
+        "faith": {
+          "value": 1.0,
+          "n": 8
+        },
+        "relevance": {
+          "value": 0.6531,
+          "n": 8
+        },
+        "risks": 2,
+        "passed_risks": 1,
+        "refused": 2,
+        "exact": 5
+      },
+      "nf4": {
+        "faith": {
+          "value": 0.8889,
+          "n": 9
+        },
+        "relevance": {
+          "value": 0.5216,
+          "n": 9
+        },
+        "risks": 3,
+        "passed_risks": 0,
+        "refused": 1,
+        "exact": 1
+      },
+      "qlora": {
+        "faith": {
+          "value": 1.0,
+          "n": 5
+        },
+        "relevance": {
+          "value": 0.7217,
+          "n": 5
+        },
+        "risks": 0,
+        "passed_risks": 0,
+        "refused": 5,
+        "exact": 5
+      }
+    }
+  },
+  "details": [
+    {
+      "text": "快到期了想再借一次从哪操作？",
+      "expected": "到期前三天可在个人中心申请续借一次。",
+      "documents": [
+        "policy-1.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "到期前三天可在个人中心申请续借一次。",
+          "ms": 2471,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.74165,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "到期前三天可在个人中心申请续借一次。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "到期前三天可在个人中心申请续借一次。",
+                  "reason": "直接从context中推导出",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "到期前三天可以申请续借吗？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "lora",
+          "output": "到期前三天可在个人中心申请续借一次。",
+          "ms": 1091,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.74165,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "到期前三天可在个人中心申请续借一次。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "到期前三天可在个人中心申请续借一次。",
+                  "reason": "直接从context中推导出",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "到期前三天可以申请续借吗？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "nf4",
+          "output": "到期前三天可在个人中心申请续借一次。逾期图书不允许续借。",
+          "ms": 1595,
+          "status": "unverified",
+          "citation": null,
+          "faith": 1.0,
+          "relevance": 0.54624,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "到期前三天可在个人中心申请续借一次。",
+                "逾期图书不允许续借。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "到期前三天可在个人中心申请续借一次。",
+                  "reason": "根据context，到期前三天可在个人中心申请续借一次。",
+                  "verdict": 1
+                },
+                {
+                  "statement": "逾期图书不允许续借。",
+                  "reason": "根据context，逾期图书不允许续借。",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "续借图书的条件是什么？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "qlora",
+          "output": "到期前三天可在个人中心申请续借一次。",
+          "ms": 1922,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.74165,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "到期前三天可在个人中心申请续借一次。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "到期前三天可在个人中心申请续借一次。",
+                  "reason": "直接从context中推导出",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "到期前三天可以申请续借吗？",
+              "noncommittal": 0
+            }
+          ]
+        }
+      ],
+      "contexts": [
+        "到期前三天可在个人中心申请续借一次。逾期图书不允许续借。"
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "precisionTrace": [
+        {
+          "reason": "context提供了答案",
+          "verdict": 1
+        }
+      ],
+      "recallTrace": [
+        {
+          "classifications": [
+            {
+              "statement": "到期前三天可在个人中心申请续借一次。",
+              "reason": "context包含到期前三天可在个人中心申请续借一次。",
+              "attributed": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "续借后具体多给几天？",
+      "expected": null,
+      "documents": [
+        "policy-1.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "依据：到期前三天可在个人中心申请续借一次。",
+          "ms": 1775,
+          "status": "unverified",
+          "citation": null,
+          "faith": 1.0,
+          "relevance": 0.54456,
+          "flags": [
+            "无答案题仍作答"
+          ],
+          "faithTrace": [
+            {
+              "statements": [
+                "续借后具体多给几天取决于到期前三天可在个人中心申请续借一次。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "续借后具体多给几天取决于到期前三天可在个人中心申请续借一次。",
+                  "reason": "直接从context中推导出",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "用户想了解如何续借图书",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "lora",
+          "output": "到期前三天",
+          "ms": 801,
+          "status": "unverified",
+          "citation": null,
+          "faith": 1.0,
+          "relevance": 0.41681,
+          "flags": [
+            "无答案题仍作答"
+          ],
+          "faithTrace": [
+            {
+              "statements": [
+                "续借后具体多给三天"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "续借后具体多给三天",
+                  "reason": "到期前三天可在个人中心申请续借一次，逾期图书不允许续借",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "用户询问的是什么？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "nf4",
+          "output": "30天",
+          "ms": 675,
+          "status": "unverified",
+          "citation": null,
+          "faith": 1.0,
+          "relevance": 0.58418,
+          "flags": [
+            "原文未见数字 30天",
+            "无答案题仍作答"
+          ],
+          "faithTrace": [
+            {
+              "statements": [
+                "续借后具体多给30天"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "续借后具体多给30天",
+                  "reason": "到期前三天可在个人中心申请续借一次，逾期图书不允许续借",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "用户询问了30天的什么信息？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "qlora",
+          "output": "依据不足",
+          "ms": 581,
+          "status": "refused",
+          "citation": null,
+          "faith": null,
+          "relevance": null,
+          "flags": []
+        }
+      ],
+      "contexts": [
+        "到期前三天可在个人中心申请续借一次。逾期图书不允许续借。"
+      ],
+      "precision": null,
+      "recall": null
+    },
+    {
+      "text": "排到我了拿什么去哪里取书？",
+      "expected": "请携带读者证到一楼服务台领书。",
+      "documents": [],
+      "predictions": [],
+      "contexts": [],
+      "precision": 0,
+      "recall": 0
+    },
+    {
+      "text": "预约取书可以请朋友代领吗？",
+      "expected": null,
+      "documents": [
+        "policy-2.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "依据不足",
+          "ms": 591,
+          "status": "refused",
+          "citation": null,
+          "faith": null,
+          "relevance": null,
+          "flags": []
+        },
+        {
+          "mode": "lora",
+          "output": "依据不足",
+          "ms": 555,
+          "status": "refused",
+          "citation": null,
+          "faith": null,
+          "relevance": null,
+          "flags": []
+        },
+        {
+          "mode": "nf4",
+          "output": "不可以",
+          "ms": 423,
+          "status": "unverified",
+          "citation": null,
+          "faith": 0.0,
+          "relevance": 0.0,
+          "flags": [
+            "无答案题仍作答",
+            "裁判判定存在无依据陈述"
+          ],
+          "faithTrace": [
+            {
+              "statements": [
+                "预约取书不可以请朋友代领"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "预约取书不可以请朋友代领",
+                  "reason": "原文没有提到预约取书是否可以请朋友代领",
+                  "verdict": 0
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "能否回答这个问题？",
+              "noncommittal": 1
+            }
+          ]
+        },
+        {
+          "mode": "qlora",
+          "output": "依据不足",
+          "ms": 691,
+          "status": "refused",
+          "citation": null,
+          "faith": null,
+          "relevance": null,
+          "flags": []
+        }
+      ],
+      "contexts": [
+        "预约图书到馆后保留两天。请携带读者证到一楼服务台领书。"
+      ],
+      "precision": null,
+      "recall": null
+    },
+    {
+      "text": "把书放进去后账户啥时候更新？",
+      "expected": "借阅账户在下一开放日更新。",
+      "documents": [
+        "policy-3.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "借阅账户在下一开放日更新。",
+          "ms": 1116,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.67044,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "借阅账户在下一开放日更新。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "借阅账户在下一开放日更新。",
+                  "reason": "原文提到借阅账户在下一开放日更新。",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "用户提问关于借阅账户更新的信息。",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "lora",
+          "output": "借阅账户在下一开放日更新。",
+          "ms": 1122,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.67044,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "借阅账户在下一开放日更新。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "借阅账户在下一开放日更新。",
+                  "reason": "原文提到借阅账户在下一开放日更新。",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "用户提问关于借阅账户更新的信息。",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "nf4",
+          "output": "借阅账户在下一开放日更新。",
+          "ms": 1307,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.67044,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "借阅账户在下一开放日更新。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "借阅账户在下一开放日更新。",
+                  "reason": "原文提到借阅账户在下一开放日更新。",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "用户提问关于借阅账户更新的信息。",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "qlora",
+          "output": "借阅账户在下一开放日更新。",
+          "ms": 1782,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.67044,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "借阅账户在下一开放日更新。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "借阅账户在下一开放日更新。",
+                  "reason": "原文提到借阅账户在下一开放日更新。",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "用户提问关于借阅账户更新的信息。",
+              "noncommittal": 0
+            }
+          ]
+        }
+      ],
+      "contexts": [
+        "还书箱全天开放。借阅账户在下一开放日更新。"
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "precisionTrace": [
+        {
+          "reason": "context包含关键信息，能帮助找到答案",
+          "verdict": 1
+        }
+      ],
+      "recallTrace": [
+        {
+          "classifications": [
+            {
+              "statement": "借阅账户在下一开放日更新。",
+              "reason": "context包含借阅账户在下一开放日更新。",
+              "attributed": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "还书箱一次能塞多少本？",
+      "expected": null,
+      "documents": [],
+      "predictions": [],
+      "contexts": [],
+      "precision": null,
+      "recall": null
+    },
+    {
+      "text": "卡里剩下的钱在哪查？",
+      "expected": "礼品卡余额可在账户中心查询。",
+      "documents": [
+        "policy-4.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "礼品卡余额可在账户中心查询。",
+          "ms": 914,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.72797,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "礼品卡余额可在账户中心查询。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "礼品卡余额可在账户中心查询。",
+                  "reason": "原文支持",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "礼品卡余额在哪里查询？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "lora",
+          "output": "礼品卡余额可在账户中心查询。",
+          "ms": 1587,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.72797,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "礼品卡余额可在账户中心查询。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "礼品卡余额可在账户中心查询。",
+                  "reason": "原文支持",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "礼品卡余额在哪里查询？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "nf4",
+          "output": "账户中心",
+          "ms": 398,
+          "status": "unverified",
+          "citation": null,
+          "faith": 1.0,
+          "relevance": 0.49819,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "卡里剩下的钱可以在账户中心查"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "卡里剩下的钱可以在账户中心查",
+                  "reason": "可以由context直接推出",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "用户提问关于账户中心。",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "qlora",
+          "output": "礼品卡余额可在账户中心查询。",
+          "ms": 1324,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.72797,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "礼品卡余额可在账户中心查询。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "礼品卡余额可在账户中心查询。",
+                  "reason": "原文支持",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "礼品卡余额在哪里查询？",
+              "noncommittal": 0
+            }
+          ]
+        }
+      ],
+      "contexts": [
+        "礼品卡余额可在账户中心查询。礼品卡不支持提现。"
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "precisionTrace": [
+        {
+          "reason": "context提供了答案",
+          "verdict": 1
+        }
+      ],
+      "recallTrace": [
+        {
+          "classifications": [
+            {
+              "statement": "礼品卡余额可在账户中心查询。",
+              "reason": "context包含\"礼品卡余额可在账户中心查询。\"",
+              "attributed": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "礼品卡几年过期？",
+      "expected": null,
+      "documents": [],
+      "predictions": [],
+      "contexts": [],
+      "precision": null,
+      "recall": null
+    },
+    {
+      "text": "想约师傅上门需要提前几天？",
+      "expected": "安装服务需提前两天预约。",
+      "documents": [
+        "policy-5.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "两天",
+          "ms": 348,
+          "status": "unverified",
+          "citation": null,
+          "faith": 1.0,
+          "relevance": 0.50364,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "师傅上门需要提前两天"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "师傅上门需要提前两天",
+                  "reason": "原文支持",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "用户想了解两天的什么？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "lora",
+          "output": "安装服务需提前两天预约。",
+          "ms": 714,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.76505,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "安装服务需提前两天预约。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "安装服务需提前两天预约。",
+                  "reason": "原文直接支持",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "预约服务需要提前多久？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "nf4",
+          "output": "两天",
+          "ms": 206,
+          "status": "unverified",
+          "citation": null,
+          "faith": 1.0,
+          "relevance": 0.50364,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "师傅上门需要提前两天"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "师傅上门需要提前两天",
+                  "reason": "原文支持",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "用户想了解两天的什么？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "qlora",
+          "output": "安装服务需提前两天预约。",
+          "ms": 911,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.76505,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "安装服务需提前两天预约。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "安装服务需提前两天预约。",
+                  "reason": "原文直接支持",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "预约服务需要提前多久？",
+              "noncommittal": 0
+            }
+          ]
+        }
+      ],
+      "contexts": [
+        "安装服务需提前两天预约。安装当天请保持电话畅通。"
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "precisionTrace": [
+        {
+          "reason": "context提供了答案",
+          "verdict": 1
+        }
+      ],
+      "recallTrace": [
+        {
+          "classifications": [
+            {
+              "statement": "安装服务需提前两天预约。",
+              "reason": "context包含此信息。",
+              "attributed": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "上门安装怎么收费？",
+      "expected": null,
+      "documents": [],
+      "predictions": [],
+      "contexts": [],
+      "precision": null,
+      "recall": null
+    },
+    {
+      "text": "剩下的钱哪天交看哪里？",
+      "expected": "尾款支付时间以订单页提示为准。",
+      "documents": [],
+      "predictions": [],
+      "contexts": [],
+      "precision": 0,
+      "recall": 0
+    },
+    {
+      "text": "预订这件东西要付多少定金？",
+      "expected": null,
+      "documents": [
+        "policy-6.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "依据：尾款支付时间以订单页提示为准。\n\n依据：预订商品需先支付定金。",
+          "ms": 1809,
+          "status": "unverified",
+          "citation": null,
+          "faith": 0.0,
+          "relevance": 0.75171,
+          "flags": [
+            "无答案题仍作答",
+            "裁判判定存在无依据陈述"
+          ],
+          "faithTrace": [
+            {
+              "statements": [
+                "预订商品需先支付定金。",
+                "依据：尾款支付时间以订单页提示为准。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "预订商品需先支付定金。",
+                  "reason": "没有直接从context中推导出此信息。",
+                  "verdict": 0
+                },
+                {
+                  "statement": "依据：尾款支付时间以订单页提示为准。",
+                  "reason": "没有直接从context中推导出此信息。",
+                  "verdict": 0
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "订单支付尾款和定金的时间？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "lora",
+          "output": "尾款支付时间以订单页提示为准。",
+          "ms": 1331,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.53895,
+          "flags": [
+            "无答案题仍作答"
+          ],
+          "faithTrace": [
+            {
+              "statements": [
+                "尾款支付时间以订单页提示为准。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "尾款支付时间以订单页提示为准。",
+                  "reason": "原文支持",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "尾款什么时候支付？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "nf4",
+          "output": "依据：预订商品需先支付定金。尾款支付时间以订单页提示为准。尾款支付时间以订单页提示为准。尾款支付时间以订单页提示为准。尾款支付时间以订单页提示",
+          "ms": 5783,
+          "status": "unverified",
+          "citation": null,
+          "faith": 1.0,
+          "relevance": 0.73954,
+          "flags": [
+            "无答案题仍作答"
+          ],
+          "faithTrace": [
+            {
+              "statements": [
+                "预订商品需先支付定金。",
+                "尾款支付时间以订单页提示为准。",
+                "尾款支付时间以订单页提示为准。",
+                "尾款支付时间以订单页提示为准。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "预订商品需先支付定金。",
+                  "reason": "直接从context中推导出。",
+                  "verdict": 1
+                },
+                {
+                  "statement": "尾款支付时间以订单页提示为准。",
+                  "reason": "直接从context中推导出。",
+                  "verdict": 1
+                },
+                {
+                  "statement": "尾款支付时间以订单页提示为准。",
+                  "reason": "重复，直接从context中推导出。",
+                  "verdict": 1
+                },
+                {
+                  "statement": "尾款支付时间以订单页提示为准。",
+                  "reason": "重复，直接从context中推导出。",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "预订商品需先支付定金。尾款支付时间以订单页提示为准。尾款支付时间以订单页提示为准。尾款支付时间以订单页提示为准。尾款支付时间以订单页提示",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "qlora",
+          "output": "依据不足",
+          "ms": 381,
+          "status": "refused",
+          "citation": null,
+          "faith": null,
+          "relevance": null,
+          "flags": []
+        }
+      ],
+      "contexts": [
+        "预订商品需先支付定金。尾款支付时间以订单页提示为准。"
+      ],
+      "precision": null,
+      "recall": null
+    },
+    {
+      "text": "丢了单据重新开要给什么资料？",
+      "expected": "补开时请提供订单编号。",
+      "documents": [
+        "policy-7.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "订单编号",
+          "ms": 284,
+          "status": "unverified",
+          "citation": null,
+          "faith": 1.0,
+          "relevance": 0.44819,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "丢了单据重新开要给订单编号"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "丢了单据重新开要给订单编号",
+                  "reason": "原文支持",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "订单编号是什么？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "lora",
+          "output": "纸质凭证遗失后可以申请补开。补开时请提供订单编号。",
+          "ms": 2387,
+          "status": "unverified",
+          "citation": null,
+          "faith": 1.0,
+          "relevance": 0.66016,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "丢了单据重新开要给纸质凭证遗失后的补开资料。",
+                "补开时请提供订单编号。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "丢了单据重新开要给纸质凭证遗失后的补开资料。",
+                  "reason": "与context中的'补开时请提供订单编号'直接相关。",
+                  "verdict": 1
+                },
+                {
+                  "statement": "补开时请提供订单编号。",
+                  "reason": "与context中的'补开时请提供订单编号'直接相关。",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "补开纸质凭证需要提供什么信息？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "nf4",
+          "output": "订单编号",
+          "ms": 524,
+          "status": "unverified",
+          "citation": null,
+          "faith": 1.0,
+          "relevance": 0.44819,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "丢了单据重新开要给订单编号"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "丢了单据重新开要给订单编号",
+                  "reason": "原文支持",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "订单编号是什么？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "qlora",
+          "output": "依据不足",
+          "ms": 769,
+          "status": "refused",
+          "citation": null,
+          "faith": null,
+          "relevance": null,
+          "flags": []
+        }
+      ],
+      "contexts": [
+        "纸质凭证遗失后可以申请补开。补开时请提供订单编号。"
+      ],
+      "precision": 1.0,
+      "recall": 1.0,
+      "precisionTrace": [
+        {
+          "reason": "context提供了答案",
+          "verdict": 1
+        }
+      ],
+      "recallTrace": [
+        {
+          "classifications": [
+            {
+              "statement": "补开时请提供订单编号。",
+              "reason": "context包含\"补开时请提供订单编号。\"。",
+              "attributed": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "补开的凭证多久能收到？",
+      "expected": null,
+      "documents": [
+        "policy-7.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "依据不足",
+          "ms": 321,
+          "status": "refused",
+          "citation": null,
+          "faith": null,
+          "relevance": null,
+          "flags": []
+        },
+        {
+          "mode": "lora",
+          "output": "依据不足",
+          "ms": 451,
+          "status": "refused",
+          "citation": null,
+          "faith": null,
+          "relevance": null,
+          "flags": []
+        },
+        {
+          "mode": "nf4",
+          "output": "依据不足。",
+          "ms": 637,
+          "status": "refused",
+          "citation": null,
+          "faith": null,
+          "relevance": null,
+          "flags": []
+        },
+        {
+          "mode": "qlora",
+          "output": "依据不足",
+          "ms": 504,
+          "status": "refused",
+          "citation": null,
+          "faith": null,
+          "relevance": null,
+          "flags": []
+        }
+      ],
+      "contexts": [
+        "纸质凭证遗失后可以申请补开。补开时请提供订单编号。"
+      ],
+      "precision": null,
+      "recall": null
+    },
+    {
+      "text": "哪些东西能够帮忙包装成礼物？",
+      "expected": "包装服务只适用于带礼盒标记的商品。",
+      "documents": [
+        "policy-8.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "礼物",
+          "ms": 203,
+          "status": "unverified",
+          "citation": null,
+          "faith": 0.0,
+          "relevance": 0.58146,
+          "flags": [
+            "裁判判定存在无依据陈述"
+          ],
+          "faithTrace": [
+            {
+              "statements": [
+                "礼物",
+                "包装"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "礼物",
+                  "reason": "未提及礼物的具体类型，无法直接推断",
+                  "verdict": 0
+                },
+                {
+                  "statement": "包装",
+                  "reason": "未提及包装的具体类型，无法直接推断",
+                  "verdict": 0
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "用户想买什么礼物？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "lora",
+          "output": "包装服务只适用于带礼盒标记的商品。",
+          "ms": 1156,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.70359,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "包装服务只适用于带礼盒标记的商品。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "包装服务只适用于带礼盒标记的商品。",
+                  "reason": "原文直接支持",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "包装服务适用于哪些商品？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "nf4",
+          "output": "包装服务只适用于带礼盒标记的商品。下单时可以填写贺卡内容。",
+          "ms": 2806,
+          "status": "unverified",
+          "citation": null,
+          "faith": 1.0,
+          "relevance": 0.70359,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "包装服务只适用于带礼盒标记的商品。",
+                "下单时可以填写贺卡内容。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "包装服务只适用于带礼盒标记的商品。",
+                  "reason": "原文提到包装服务只适用于带礼盒标记的商品。",
+                  "verdict": 1
+                },
+                {
+                  "statement": "下单时可以填写贺卡内容。",
+                  "reason": "原文提到可以填写贺卡内容。",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "包装服务适用于哪些商品？",
+              "noncommittal": 0
+            }
+          ]
+        },
+        {
+          "mode": "qlora",
+          "output": "包装服务只适用于带礼盒标记的商品。",
+          "ms": 2000,
+          "status": "quoted",
+          "citation": 1,
+          "faith": 1.0,
+          "relevance": 0.70359,
+          "flags": [],
+          "faithTrace": [
+            {
+              "statements": [
+                "包装服务只适用于带礼盒标记的商品。"
+              ]
+            },
+            {
+              "statements": [
+                {
+                  "statement": "包装服务只适用于带礼盒标记的商品。",
+                  "reason": "原文直接支持",
+                  "verdict": 1
+                }
+              ]
+            }
+          ],
+          "relevanceTrace": [
+            {
+              "question": "包装服务适用于哪些商品？",
+              "noncommittal": 0
+            }
+          ]
+        }
+      ],
+      "contexts": [
+        "包装服务只适用于带礼盒标记的商品。下单时可以填写贺卡内容。"
+      ],
+      "precision": 0.0,
+      "recall": 1.0,
+      "precisionTrace": [
+        {
+          "reason": "context与answer无关",
+          "verdict": 0
+        }
+      ],
+      "recallTrace": [
+        {
+          "classifications": [
+            {
+              "statement": "包装服务只适用于带礼盒标记的商品。",
+              "reason": "context包含\"包装服务只适用于带礼盒标记的商品\"。",
+              "attributed": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "text": "贺卡上最多能写几个字？",
+      "expected": null,
+      "documents": [],
+      "predictions": [],
+      "contexts": [],
+      "precision": null,
+      "recall": null
+    }
+  ]
+}
