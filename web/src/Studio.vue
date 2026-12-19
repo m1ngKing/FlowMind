@@ -208,9 +208,9 @@ function saved(message: string) {
 </script>
 <template>
   <div class="studio">
-    <ChatRoom v-if="desktop && entry.id === 'chat' && !editing" ref="room"
+    <ChatRoom v-if="desktop && (entry.id === 'chat' || entry.kind === '工作流') && !editing" ref="room"
       v-model:input="input" v-model:published="published"
-      :avatar="avatar" :name="name" :entry="entry" :runs="runs" :thread="thread" :messages="messages" :sessions="sessions"
+      :examples="examples" :avatar="avatar" :name="name" :entry="entry" :runs="runs" :thread="thread" :messages="messages" :sessions="sessions"
       :pending="pending" :live="live" :submitted="submitted" :started="started" :stopping="stopping"
       :error="error" :model="modelLabel" @choose="choose" @create="startThread" @submit="submit"
       @stop="stop" @back="emit('back')" @notice="emit('notice',$event)" @edit="editing=true" />
