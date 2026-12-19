@@ -7,8 +7,11 @@ import { editable } from './session'
 import RunInfo from './RunInfo.vue'
 import OrderPicker from './OrderPicker.vue'
 import TicketCard from './TicketCard.vue'
+const ChatRoom = defineAsyncComponent(() => import('./ChatRoom.vue'))
+const room = ref<{follow:()=>void}>()
+watch(room, () => room.value?.follow(), { flush: "post" })
 const Editor = defineAsyncComponent(() => import('./Editor.vue'))
-const props = defineProps<{ entry: Entry; runs: Run[]; jump?: Run }>()
+const props = defineProps<{ entry: Entry; runs: Run[]; jump?: Run; desktop?: boolean; avatar?: string; name: string }>()
 const emit = defineEmits<{ refresh: []; back: []; notice: [message: string] }>()
 const editing = ref(false),
   published = ref(!!props.jump?.version)
@@ -119,6 +122,7 @@ async function fillDraft(text: string) {
 }
 function bottom() {
   nextTick(() => {
+    room.value?.follow()
     if (scroll.value) scroll.value.scrollTop = scroll.value.scrollHeight
   })
 }
@@ -204,6 +208,13 @@ function saved(message: string) {
 </script>
 <template>
   <div class="studio">
+    <ChatRoom v-if="desktop && entry.id === 'chat' && !editing" ref="room"
+      v-model:input="input" v-model:published="published"
+      :avatar="avatar" :name="name" :entry="entry" :runs="runs" :thread="thread" :messages="messages" :sessions="sessions"
+      :pending="pending" :live="live" :submitted="submitted" :started="started" :stopping="stopping"
+      :error="error" :model="modelLabel" @choose="choose" @create="startThread" @submit="submit"
+      @stop="stop" @back="emit('back')" @notice="emit('notice',$event)" @edit="editing=true" />
+    <template v-else>
     <div class="studio-top">
       <button class="link" @click="emit('back')">我的应用 <ChevronRight /></button>
       <span class="badge" :class="entry.color"><component :is="symbols[entry.icon]" /></span>
@@ -395,6 +406,7 @@ function saved(message: string) {
         </form>
       </div>
     </div>
+    </template>
   </div>
 </template>
 <style scoped>

@@ -631,6 +631,7 @@ async function upload(event: Event) {
             v-else-if="active"
             :key="active.id"
             :entry="active"
+            :desktop="!mobile" :avatar="profile.avatar" :name="profile.name"
             :runs="profile.runs.filter((r) => r.appId === active!.id)"
             :jump="jump"
             @back="go('我的应用')"
