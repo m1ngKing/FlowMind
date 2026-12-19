@@ -129,7 +129,7 @@ class SecurityConfig {
                 .requestMatchers(HttpMethod.GET,"/api/health","/api/auth/session").permitAll()
                 .requestMatchers(HttpMethod.POST,"/api/auth/register","/api/auth/login","/api/auth/logout").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/knowledge/**").authenticated()
-                .requestMatchers(HttpMethod.POST,"/api/knowledge/search","/api/knowledge/compare").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/knowledge/search","/api/knowledge/compare","/api/knowledge/answers").authenticated()
                 .requestMatchers("/api/knowledge/**").hasAnyRole("OWNER","ADMIN","EDITOR")
                 .requestMatchers("/api/collaborations").hasAnyRole("OWNER","ADMIN")
                 .requestMatchers("/api/weekly","/api/weekly/**").hasAnyRole("OWNER","ADMIN")

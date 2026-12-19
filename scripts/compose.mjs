@@ -17,6 +17,8 @@ if(!existsSync(file)){
   writeFileSync(file,keys.map(k=>k+'='+randomBytes(32).toString('hex')).join('\n')+'\n',{flag:'wx',mode:0o600})
 }
 const models = '.flowmind/compose-models'
+const sftKey='.flowmind/private/sft.key'
+if(existsSync(sftKey)) process.env.FLOWMIND_SFT_KEY ??= readFileSync(sftKey,'utf8').trim()
 mkdirSync(models,{recursive:true})
 const reranker=join(models,'reranker')
 const weights=['tokenizer.json','model_quantized.onnx']

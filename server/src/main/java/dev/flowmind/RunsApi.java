@@ -25,9 +25,9 @@ class RunsApi {
         this.store = store;
     }
 
-    record Question(String message, String appId, UUID threadId, UUID id, boolean published, UUID resumeFrom) {
+    record Question(String message, String appId, UUID threadId, UUID id, boolean published, UUID resumeFrom, String documentModel) {
         Question(String message,String appId,UUID threadId,UUID id,boolean published) {
-            this(message,appId,threadId,id,published,null);
+            this(message,appId,threadId,id,published,null,null);
         }
     }
 

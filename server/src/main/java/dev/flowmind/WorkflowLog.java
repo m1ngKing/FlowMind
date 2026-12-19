@@ -53,7 +53,10 @@ class WorkflowLog {
             var nodes = request.published() ? store.release(app) : app.nodes();
             Engine.order(nodes);
             var history = store.recent(app.id(),thread).stream().map(Run::id).toList();
-            var plan = new Plan(app.id(),thread,message,request.published()?app.version():0,nodes,history);
+            String model = request.documentModel();
+            if (model!=null && (!Set.of("lora","qlora").contains(model) || !"support".equals(app.id()) ||
+                nodes.size()!=1 || !"support".equals(nodes.getFirst().type()))) throw bad("该模型仅适用于智能客服文档问答");
+            var plan = new Plan(app.id(),thread,message,request.published()?app.version():0,nodes,history,model);
             attempt = new Attempt(id,null,System.currentTimeMillis(),plan,new LinkedHashMap<>());
         } else {
             String parent = request.resumeFrom().toString();

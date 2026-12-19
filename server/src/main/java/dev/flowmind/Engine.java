@@ -28,7 +28,10 @@ class Engine {
 
     private final Scheduler scheduler;
 
-    Engine(Scheduler scheduler, Workspace store, Knowledge knowledge, ServiceAgent agent, @Value("${ai.base-url}") String url) {
+    private final DocumentModels models;
+
+    Engine(Scheduler scheduler, Workspace store, Knowledge knowledge, ServiceAgent agent, DocumentModels models, @Value("${ai.base-url}") String url) {
+        this.models = models;
         this.scheduler = scheduler;
         this.agent = agent;
         this.store = store;
@@ -123,7 +126,7 @@ class Engine {
         }
     }
 
-    private Answer invoke(String id, Node node, String input, List<Run> recent, Consumer<String> deltas) {
+    private Answer invoke(String id, Node node, String input, List<Run> recent, Consumer<String> deltas, String documentModel) {
         var config = node.config();
         if (node.type().equals("support") || node.type().equals("generate")) {
             if (input.length()>500) throw new IllegalArgumentException("问答或模型节点输入超过 500 字");
@@ -133,6 +136,7 @@ class Engine {
                 "reply",run.answer().reply().codePoints().limit(1000)
                     .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString())).toList();
             var matches = support ? knowledge.search(input) : List.<Evidence>of();
+            if (support && documentModel!=null) return models.answer(documentModel,input,matches);
             var passages = matches.stream().map(e -> Map.of("label",e.filename()+" · 第 "+e.page()+" 页 · 片段 "+e.part(),
                 "body",e.body())).toList();
             var data = Map.of("run_id", id, "message", input, "previous", previous, "history", support ? List.of() : history,
@@ -159,7 +163,7 @@ class Engine {
     }
 
     private Outcome evaluate(Scheduler.Work work, boolean customerService, List<Run> history,
-                             Consumer<String> deltas, WorkflowTask task) {
+                             Consumer<String> deltas, WorkflowTask task, String documentModel) {
         Node n = work.node();
         String input = work.input(), name = label(n);
         long start = System.nanoTime();
@@ -172,7 +176,7 @@ class Engine {
             boolean model = Set.of("support","generate").contains(n.type());
             if (model) call = task.registerCall();
             String id = Objects.toString(call,"");
-            java.util.function.Supplier<Answer> invokeNode=()->invoke(id,n,input,history,work.stream()?deltas:null);
+            java.util.function.Supplier<Answer> invokeNode=()->invoke(id,n,input,history,work.stream()?deltas:null,documentModel);
             var answer=customerService ? agent.answer(ai,id,input,history,extra,invokeNode) : invokeNode.get();
             if ("agent".equals(answer.mode())) name = "客服 Agent";
             if (task.stopped()) throw new IllegalArgumentException("已停止");
@@ -207,7 +211,7 @@ class Engine {
         var plan = attempt.plan();
         boolean agentEnabled = plan.appId().equals("support") && plan.nodes().size()==1 &&
             plan.nodes().getFirst().type().equals("support");
-        scheduler.run(plan,attempt.results(),work -> evaluate(work,agentEnabled,history,deltas,task),checkpoint,task);
+        scheduler.run(plan,attempt.results(),work -> evaluate(work,agentEnabled,history,deltas,task,plan.documentModel()),checkpoint,task);
     }
 
     // Reduce in graph order, never in the nondeterministic completion order of worker threads.

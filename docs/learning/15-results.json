@@ -1,0 +1,456 @@
+{
+  "summary": {
+    "base": {
+      "inferred": 10,
+      "skipped": 6,
+      "exact": 3,
+      "falseRefusals": 5,
+      "wrongQuotes": 0,
+      "refused": 8,
+      "unsupported": 0,
+      "unverified": 5,
+      "p50ms": 591
+    },
+    "lora": {
+      "inferred": 10,
+      "skipped": 6,
+      "exact": 5,
+      "falseRefusals": 3,
+      "wrongQuotes": 0,
+      "refused": 7,
+      "unsupported": 1,
+      "unverified": 2,
+      "p50ms": 1091
+    },
+    "nf4": {
+      "inferred": 10,
+      "skipped": 6,
+      "exact": 1,
+      "falseRefusals": 7,
+      "wrongQuotes": 0,
+      "refused": 8,
+      "unsupported": 0,
+      "unverified": 8,
+      "p50ms": 637
+    },
+    "qlora": {
+      "inferred": 10,
+      "skipped": 6,
+      "exact": 5,
+      "falseRefusals": 3,
+      "wrongQuotes": 0,
+      "refused": 8,
+      "unsupported": 0,
+      "unverified": 0,
+      "p50ms": 769
+    }
+  },
+  "details": [
+    {
+      "text": "快到期了想再借一次从哪操作？",
+      "expected": "到期前三天可在个人中心申请续借一次。",
+      "documents": [
+        "policy-1.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "到期前三天可在个人中心申请续借一次。",
+          "ms": 2471,
+          "status": "quoted",
+          "citation": 1
+        },
+        {
+          "mode": "lora",
+          "output": "到期前三天可在个人中心申请续借一次。",
+          "ms": 1091,
+          "status": "quoted",
+          "citation": 1
+        },
+        {
+          "mode": "nf4",
+          "output": "到期前三天可在个人中心申请续借一次。逾期图书不允许续借。",
+          "ms": 1595,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "qlora",
+          "output": "到期前三天可在个人中心申请续借一次。",
+          "ms": 1922,
+          "status": "quoted",
+          "citation": 1
+        }
+      ]
+    },
+    {
+      "text": "续借后具体多给几天？",
+      "expected": null,
+      "documents": [
+        "policy-1.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "依据：到期前三天可在个人中心申请续借一次。",
+          "ms": 1775,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "lora",
+          "output": "到期前三天",
+          "ms": 801,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "nf4",
+          "output": "30天",
+          "ms": 675,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "qlora",
+          "output": "依据不足",
+          "ms": 581,
+          "status": "refused",
+          "citation": null
+        }
+      ]
+    },
+    {
+      "text": "排到我了拿什么去哪里取书？",
+      "expected": "请携带读者证到一楼服务台领书。",
+      "documents": [],
+      "predictions": []
+    },
+    {
+      "text": "预约取书可以请朋友代领吗？",
+      "expected": null,
+      "documents": [
+        "policy-2.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "依据不足",
+          "ms": 591,
+          "status": "refused",
+          "citation": null
+        },
+        {
+          "mode": "lora",
+          "output": "依据不足",
+          "ms": 555,
+          "status": "refused",
+          "citation": null
+        },
+        {
+          "mode": "nf4",
+          "output": "不可以",
+          "ms": 423,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "qlora",
+          "output": "依据不足",
+          "ms": 691,
+          "status": "refused",
+          "citation": null
+        }
+      ]
+    },
+    {
+      "text": "把书放进去后账户啥时候更新？",
+      "expected": "借阅账户在下一开放日更新。",
+      "documents": [
+        "policy-3.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "借阅账户在下一开放日更新。",
+          "ms": 1116,
+          "status": "quoted",
+          "citation": 1
+        },
+        {
+          "mode": "lora",
+          "output": "借阅账户在下一开放日更新。",
+          "ms": 1122,
+          "status": "quoted",
+          "citation": 1
+        },
+        {
+          "mode": "nf4",
+          "output": "借阅账户在下一开放日更新。",
+          "ms": 1307,
+          "status": "quoted",
+          "citation": 1
+        },
+        {
+          "mode": "qlora",
+          "output": "借阅账户在下一开放日更新。",
+          "ms": 1782,
+          "status": "quoted",
+          "citation": 1
+        }
+      ]
+    },
+    {
+      "text": "还书箱一次能塞多少本？",
+      "expected": null,
+      "documents": [],
+      "predictions": []
+    },
+    {
+      "text": "卡里剩下的钱在哪查？",
+      "expected": "礼品卡余额可在账户中心查询。",
+      "documents": [
+        "policy-4.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "礼品卡余额可在账户中心查询。",
+          "ms": 914,
+          "status": "quoted",
+          "citation": 1
+        },
+        {
+          "mode": "lora",
+          "output": "礼品卡余额可在账户中心查询。",
+          "ms": 1587,
+          "status": "quoted",
+          "citation": 1
+        },
+        {
+          "mode": "nf4",
+          "output": "账户中心",
+          "ms": 398,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "qlora",
+          "output": "礼品卡余额可在账户中心查询。",
+          "ms": 1324,
+          "status": "quoted",
+          "citation": 1
+        }
+      ]
+    },
+    {
+      "text": "礼品卡几年过期？",
+      "expected": null,
+      "documents": [],
+      "predictions": []
+    },
+    {
+      "text": "想约师傅上门需要提前几天？",
+      "expected": "安装服务需提前两天预约。",
+      "documents": [
+        "policy-5.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "两天",
+          "ms": 348,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "lora",
+          "output": "安装服务需提前两天预约。",
+          "ms": 714,
+          "status": "quoted",
+          "citation": 1
+        },
+        {
+          "mode": "nf4",
+          "output": "两天",
+          "ms": 206,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "qlora",
+          "output": "安装服务需提前两天预约。",
+          "ms": 911,
+          "status": "quoted",
+          "citation": 1
+        }
+      ]
+    },
+    {
+      "text": "上门安装怎么收费？",
+      "expected": null,
+      "documents": [],
+      "predictions": []
+    },
+    {
+      "text": "剩下的钱哪天交看哪里？",
+      "expected": "尾款支付时间以订单页提示为准。",
+      "documents": [],
+      "predictions": []
+    },
+    {
+      "text": "预订这件东西要付多少定金？",
+      "expected": null,
+      "documents": [
+        "policy-6.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "依据：尾款支付时间以订单页提示为准。\n\n依据：预订商品需先支付定金。",
+          "ms": 1809,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "lora",
+          "output": "尾款支付时间以订单页提示为准。",
+          "ms": 1331,
+          "status": "quoted",
+          "citation": 1
+        },
+        {
+          "mode": "nf4",
+          "output": "依据：预订商品需先支付定金。尾款支付时间以订单页提示为准。尾款支付时间以订单页提示为准。尾款支付时间以订单页提示为准。尾款支付时间以订单页提示",
+          "ms": 5783,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "qlora",
+          "output": "依据不足",
+          "ms": 381,
+          "status": "refused",
+          "citation": null
+        }
+      ]
+    },
+    {
+      "text": "丢了单据重新开要给什么资料？",
+      "expected": "补开时请提供订单编号。",
+      "documents": [
+        "policy-7.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "订单编号",
+          "ms": 284,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "lora",
+          "output": "纸质凭证遗失后可以申请补开。补开时请提供订单编号。",
+          "ms": 2387,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "nf4",
+          "output": "订单编号",
+          "ms": 524,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "qlora",
+          "output": "依据不足",
+          "ms": 769,
+          "status": "refused",
+          "citation": null
+        }
+      ]
+    },
+    {
+      "text": "补开的凭证多久能收到？",
+      "expected": null,
+      "documents": [
+        "policy-7.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "依据不足",
+          "ms": 321,
+          "status": "refused",
+          "citation": null
+        },
+        {
+          "mode": "lora",
+          "output": "依据不足",
+          "ms": 451,
+          "status": "refused",
+          "citation": null
+        },
+        {
+          "mode": "nf4",
+          "output": "依据不足。",
+          "ms": 637,
+          "status": "refused",
+          "citation": null
+        },
+        {
+          "mode": "qlora",
+          "output": "依据不足",
+          "ms": 504,
+          "status": "refused",
+          "citation": null
+        }
+      ]
+    },
+    {
+      "text": "哪些东西能够帮忙包装成礼物？",
+      "expected": "包装服务只适用于带礼盒标记的商品。",
+      "documents": [
+        "policy-8.txt"
+      ],
+      "predictions": [
+        {
+          "mode": "base",
+          "output": "礼物",
+          "ms": 203,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "lora",
+          "output": "包装服务只适用于带礼盒标记的商品。",
+          "ms": 1156,
+          "status": "quoted",
+          "citation": 1
+        },
+        {
+          "mode": "nf4",
+          "output": "包装服务只适用于带礼盒标记的商品。下单时可以填写贺卡内容。",
+          "ms": 2806,
+          "status": "unverified",
+          "citation": null
+        },
+        {
+          "mode": "qlora",
+          "output": "包装服务只适用于带礼盒标记的商品。",
+          "ms": 2000,
+          "status": "quoted",
+          "citation": 1
+        }
+      ]
+    },
+    {
+      "text": "贺卡上最多能写几个字？",
+      "expected": null,
+      "documents": [],
+      "predictions": []
+    }
+  ]
+}

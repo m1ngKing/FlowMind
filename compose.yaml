@@ -66,6 +66,8 @@ services:
       FLOWMIND_JWT_KEY: ${JWT_KEY:?missing JWT_KEY}
       AI_BASE_URL: http://ai:18181
       FLOWMIND_RAG_RECOVER: ${FLOWMIND_RAG_RECOVER:-false}
+      FLOWMIND_SFT_KEY: ${FLOWMIND_SFT_KEY:-}
+      FLOWMIND_SFT_URL: http://host.docker.internal:18185
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?missing REDIS_PASSWORD}
       FLOWMIND_RABBIT_ENABLED: "true"

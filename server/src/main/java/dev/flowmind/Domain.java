@@ -39,7 +39,12 @@ final class Domain {
     record Run(String id, String appId, String threadId, long started, long elapsedMs, String message,
                Answer answer, String error, int version, String resumedFrom, boolean resumable) {}
 
-    record Plan(String appId, String threadId, String message, int version, List<Node> nodes, List<String> history) {}
+    record Plan(String appId, String threadId, String message, int version, List<Node> nodes, List<String> history,
+                String documentModel) {
+        Plan(String appId,String threadId,String message,int version,List<Node> nodes,List<String> history) {
+            this(appId,threadId,message,version,nodes,history,null);
+        }
+    }
     record Outcome(Answer output, Boolean matched, String error, Step step) {}
 
     static String uuid() { return UUID.randomUUID().toString(); }

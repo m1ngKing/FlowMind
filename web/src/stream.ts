@@ -4,6 +4,7 @@ import { headers, checkStatus } from './session'
 type Request = Pick<Run, 'id' | 'message' | 'appId' | 'threadId'> & {
   published: boolean
   resumeFrom?: string
+  documentModel?: string
 }
 
 // A transport chunk can end inside a Chinese character or an SSE event.

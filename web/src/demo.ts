@@ -98,7 +98,7 @@ export type Run = {
     source: string
     evidence?: Evidence[] | null
     action?: ServiceAction | null
-    mode: 'local' | 'demo' | 'model' | 'agent' | 'content-model' | 'content-local' | 'content-mixed' | 'content-filtered'
+    mode: 'local' | 'demo' | 'model' | 'agent' | 'lora' | 'qlora' | 'content-model' | 'content-local' | 'content-mixed' | 'content-filtered'
     tokens: number | null
     steps: {
       name: string
@@ -119,6 +119,7 @@ export type Workspace = {
   readUntil: number
 }
 export const mode = {
+  lora: '千问 0.5B · LoRA', qlora: '千问 0.5B · QLoRA',
   demo: '本地条款', local: '本地执行', model: '模型回答', agent: '客服 Agent',
   'content-model': 'AI 文案', 'content-local': '模板文案',
   'content-mixed': 'AI 与模板文案', 'content-filtered': '风险过滤后使用模板'

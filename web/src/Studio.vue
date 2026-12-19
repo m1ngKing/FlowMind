@@ -13,6 +13,13 @@ const emit = defineEmits<{ refresh: []; back: []; notice: [message: string] }>()
 const editing = ref(false),
   published = ref(!!props.jump?.version)
 const modelLabel = ref('')
+const documentModel = ref('')
+const available = ref<string[]>([])
+async function refreshModels() {
+  try {
+    available.value = (await api<{modes:string[]}>('/knowledge/models')).modes
+  } catch { available.value = [] }
+}
 const service = computed(
   () =>
     props.entry.id === 'support' &&
@@ -34,6 +41,7 @@ async function loadTickets() {
 }
 onMounted(() => {
   if (props.entry.id === 'support') {
+    void refreshModels()
     void loadTickets()
     window.addEventListener('focus', loadTickets)
   }
@@ -149,6 +157,7 @@ async function submit(previous?: Run) {
         appId: props.entry.id,
         published: published.value,
         resumeFrom: previous?.id,
+          documentModel: !previous && service.value && !published.value ? documentModel.value || undefined : undefined,
       },
       controller.signal,
       () => {
@@ -240,8 +249,16 @@ function saved(message: string) {
           <span
             class="model-label"
             v-if="!published && entry.nodes.some((n) => n.type === 'support' || n.type === 'generate')"
-            >{{ modelLabel }}</span
+            >{{ service && documentModel ? '文档原句模式 · 无依据时拒答' : modelLabel }}</span
           >
+          <label v-if="service && !published" class="document-model">文档问答
+            <select v-model="documentModel" :disabled="!!pending" @focus="refreshModels">
+              <option value="">默认客服</option>
+              <option v-for="m in ['lora','qlora']" :key="m" :value="m" :disabled="!available.includes(m)">
+                {{ m==='lora'?'LoRA':'QLoRA' }} · 0.5B{{ available.includes(m)?'':'（未就绪）' }}
+              </option>
+            </select>
+          </label>
           <select v-if="entry.version" v-model="published" :disabled="!!pending" aria-label="运行版本">
             <option :value="false">当前草稿</option>
             <option :value="true">发布版 v{{ entry.version }}</option>
@@ -381,6 +398,8 @@ function saved(message: string) {
   </div>
 </template>
 <style scoped>
+.document-model {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;font-size:13px}
+.document-model select {min-height:44px;width:auto;max-width:100%}
 .resume {
   padding: 12px 14px;
   background: var(--tint);

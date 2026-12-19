@@ -21,6 +21,18 @@ const base = '/knowledge/files'
 type Hit = { evidence: Evidence; score: number }
 type Comparison = { size: number; rankings: Record<string, Hit[]> }
 const comparison = ref<Comparison>()
+const names = {base:'BF16 原模型', lora:'LoRA', nf4:'NF4 原模型', qlora:'QLoRA'}
+type Prediction = {mode:keyof typeof names; output:string; ms:number; status:'quoted'|'refused'|'unverified'; citation:number|null}
+type Answers = {evidence:Evidence[]; predictions:Prediction[]}
+const answers = ref<Answers>()
+function compareAnswers() {
+  const text = query.value
+  action('正在检索文档并依次生成四组回答…', async () => {
+    resetResults()
+    const result = await api<Answers>('/knowledge/answers', 'POST', { text })
+    if (query.value === text) answers.value = result
+  })
+}
 const methods: Record<string, [string,string]> = {
   baseline: ['原向量检索','余弦相似度 ≥ 0.60'],
   dense: ['BGE 向量','按语义相似度排序，不设门槛'],
@@ -31,6 +43,7 @@ const methods: Record<string, [string,string]> = {
   cascade: ['补查策略','原向量有结果时保留，否则用精排过滤'],
 }
 function resetResults() {
+  answers.value = undefined
   comparison.value = undefined
   hits.value = undefined
 }
@@ -190,7 +203,24 @@ function search() {
         /></label>
         <button class="btn secondary" :disabled="!query || !!busy"><Search />检索</button>
         <button type="button" class="btn primary" :disabled="!query || !!busy" @click="compare">算法对比</button>
+        <button type="button" class="btn secondary" :disabled="!query || !!busy" @click="compareAnswers">模型对比</button>
       </form>
+      <section v-if="answers" class="rank-experiment" aria-label="模型回答对比">
+        <h3>千问 0.5B · 微调前后</h3>
+        <p v-if="!answers.evidence.length" role="status">没有命中文档，已跳过模型推理。请换个问法或补充资料。</p>
+        <template v-else>
+          <p role="status">四组回答共用 {{ answers.evidence.length }} 个片段。原句匹配仅核对文字，仍需判断是否答到问题。</p>
+          <div class="model-grid">
+            <article v-for="p in answers.predictions" :key="p.mode" :class="{adapted:p.mode==='lora'||p.mode==='qlora'}">
+              <div class="model-heading"><strong>{{ names[p.mode] }}</strong><small>{{ p.ms }} ms</small></div>
+              <div class="prose">{{ p.output || '未生成文字' }}</div>
+              <small>{{ p.status==='quoted' ? '匹配原句 · 依据 '+p.citation : p.status==='refused' ? '模型拒答' : '未匹配完整原句 · 客服将拦截' }}</small>
+            </article>
+          </div>
+          <p>共享依据 · 按检索顺序排列</p>
+          <References :items="answers.evidence" />
+        </template>
+      </section>
       <section v-if="comparison" class="rank-experiment" aria-label="算法对比结果">
         <h3>检索实验 · {{ comparison.size }} 个片段</h3>
         <p role="status">每种方法显示前三名，点击可核对原文。不同方法的分数不能直接比较。</p>
@@ -222,6 +252,14 @@ function search() {
 </template>
 <style scoped>
 .rank-experiment {margin: 20px 0}
+.model-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.model-grid article {display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:14px;border:1px solid var(--line)}
+.model-grid article.adapted {background:var(--surf);border-color:var(--accent)}
+.model-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.model-grid small {font-size:13px;color:var(--muted)}
+.model-grid .prose {flex:1;line-height:1.7}
+.model-grid article.adapted strong {color:var(--accent)}
+@media(max-width:700px){.model-grid{grid-template-columns:1fr}}
 .rank-experiment h3 {font-size:17px}
 .ranking-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px;margin-top:12px;align-items:start}
 .ranking {padding:16px;border-radius:14px;border:1px solid var(--line);min-width:0}
