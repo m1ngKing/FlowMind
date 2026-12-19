@@ -78,8 +78,9 @@ def encoder():
 
 def encode(model, tokenizer, texts):
     batch = tokenizer.encode_batch([PREFIX + q for q in texts])
-    ids = torch.tensor([item.ids for item in batch])
-    mask = torch.tensor([item.attention_mask for item in batch])
+    device = next(model.parameters()).device
+    ids = torch.tensor([item.ids for item in batch], device=device)
+    mask = torch.tensor([item.attention_mask for item in batch], device=device)
     cls = model(input_ids=ids, attention_mask=mask).last_hidden_state[:, 0]
     return F.normalize(cls, dim=1)
 
@@ -92,7 +93,7 @@ def candidates(scores, labels):
 
 def contrast(scores, choices):
     logits = scores.gather(1, choices) / TEMP
-    return F.cross_entropy(logits, torch.zeros(len(logits), dtype=torch.long))
+    return F.cross_entropy(logits, torch.zeros(len(logits), dtype=torch.long, device=logits.device))
 
 
 def metrics(scores, rows, cutoff=-math.inf):

@@ -1,4 +1,4 @@
-"""Run with FlowMind's application Python. Only read the two public fixtures."""
+"""Run with FlowMind's application Python. Only read public fixtures."""
 import csv
 import hashlib
 import json
@@ -24,6 +24,16 @@ def main():
     out.write_text(json.dumps(dict(handbook=embed(docs), transfer=embed(extra),
                                    source=hashlib.sha256(hand + transfer.read_bytes()).hexdigest())),
                    encoding="utf8")
+    print(out)
+    corpora = {}
+    for name in ("calibration", "holdout"):
+        path = HERE / f"{name}.tsv"
+        with path.open(encoding="utf8") as stream:
+            passages = [row["passage"] for row in csv.DictReader(stream, delimiter="\t")]
+        corpora[name] = dict(source=hashlib.sha256(path.read_bytes()).hexdigest(),
+                             vectors=embed(passages))
+    out = out.with_name("documents13.json")
+    out.write_text(json.dumps(corpora), encoding="utf8")
     print(out)
 
 
